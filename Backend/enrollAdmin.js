@@ -1,34 +1,3 @@
-// import { Wallets } from 'fabric-network';
-// import fs from 'fs';
-// import path from 'path';
-
-// const walletPath = path.join(process.cwd(), 'wallet/org1'); // Wallet folder in your backend
-
-// const certPath = '/home/kevith/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/signcerts/cert.pem';
-
-// const keyPath = '/home/kevith/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore/917f3d105f3f5bb34112558eebb6804bd71288372f813d75c0d53de265174d6d_sk';
-
-// async function main() {
-//     const wallet = await Wallets.newFileSystemWallet(walletPath);
-
-//     const cert = fs.readFileSync(certPath).toString();
-//     const key = fs.readFileSync(keyPath).toString();
-
-//     const identity = {
-//         credentials: {
-//             certificate: cert,
-//             privateKey: key,
-//         },
-//         mspId: 'Org1MSP',
-//         type: 'X.509',
-//     };
-
-//     await wallet.put('Admin', identity);
-//     console.log('✅ Admin identity added to wallet');
-// }
-
-// main().catch(console.error);
-
 
 import { Wallets } from 'fabric-network';
 import path from 'path';

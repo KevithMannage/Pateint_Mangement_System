@@ -3,3 +3,6 @@
 
 # Optional: Ignore .env files and logs
 .env
+
+connection-org1
+connection-org2
