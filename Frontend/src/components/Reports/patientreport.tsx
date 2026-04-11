@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, FileText, Download, Eye, Filter, Search, Activity, Heart, Thermometer } from 'lucide-react';
 import DashboardNavbar from '../Patientnavbar';
 
@@ -25,7 +25,6 @@ type UiHealthReport = {
   doctor: string;
   status: string;
   summary: string;
-  results: Record<string, string>;
   docCID?: string;
 };
 
@@ -38,70 +37,126 @@ const PatientHealthRecords = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [downloadingRecordId, setDownloadingRecordId] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadRecordType, setUploadRecordType] = useState('laboratory');
+  const [uploadHospitalId, setUploadHospitalId] = useState(() => localStorage.getItem('hospitalId') || '');
+  const [uploadDescription, setUploadDescription] = useState('');
+
+  const fetchReports = useCallback(async () => {
+    const patientMongoId = localStorage.getItem('userId');
+    if (!patientMongoId) {
+      setError('No patient id found. Please login again.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch(`${API_BASE_URL}/records?patientId=${encodeURIComponent(patientMongoId)}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(localStorage.getItem('accessToken')
+            ? { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
+            : {}),
+        },
+      });
+
+      const data = (await response.json()) as ApiMedicalRecord[] | { error?: string };
+      if (!response.ok) {
+        const message = !Array.isArray(data) && data?.error ? data.error : 'Failed to load records';
+        throw new Error(message);
+      }
+
+      const list = Array.isArray(data) ? data : [];
+
+      const mapped: UiHealthReport[] = list.map((r) => {
+        const createdAt = r.createdAt ? new Date(r.createdAt) : null;
+        const dateStr = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toISOString() : new Date().toISOString();
+
+        return {
+          recordId: r.recordId,
+          title: r.recordType || 'Medical Record',
+          date: dateStr,
+          type: r.recordType || 'Record',
+          doctor: `${r.uploadedByRole || 'STAFF'} (${r.uploadedById || 'N/A'})`,
+          status: 'Completed',
+          summary: r.description || 'No description provided.',
+          docCID: r.docCID,
+        };
+      });
+
+      setHealthReports(mapped);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Failed to load records';
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchReports = async () => {
-      const patientMongoId = localStorage.getItem('userId');
-      if (!patientMongoId) {
-        setError('No patient id found. Please login again.');
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError(null);
-
-        const response = await fetch(`${API_BASE_URL}/records?patientId=${encodeURIComponent(patientMongoId)}`, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(localStorage.getItem('accessToken')
-              ? { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
-              : {}),
-          },
-        });
-
-        const data = (await response.json()) as ApiMedicalRecord[] | { error?: string };
-        if (!response.ok) {
-          const message = !Array.isArray(data) && data?.error ? data.error : 'Failed to load records';
-          throw new Error(message);
-        }
-
-        const list = Array.isArray(data) ? data : [];
-
-        const mapped: UiHealthReport[] = list.map((r) => {
-          const createdAt = r.createdAt ? new Date(r.createdAt) : null;
-          const dateStr = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toISOString() : new Date().toISOString();
-
-          return {
-            recordId: r.recordId,
-            title: r.recordType || 'Medical Record',
-            date: dateStr,
-            type: r.recordType || 'Record',
-            doctor: `${r.uploadedByRole || 'STAFF'} (${r.uploadedById || 'N/A'})`,
-            status: 'Completed',
-            summary: r.description || 'No description provided.',
-            results: {
-              recordId: r.recordId,
-              hospitalId: r.hospitalId,
-              uploadedByRole: r.uploadedByRole,
-              cid: r.docCID,
-            },
-            docCID: r.docCID,
-          };
-        });
-
-        setHealthReports(mapped);
-      } catch (e) {
-        const message = e instanceof Error ? e.message : 'Failed to load records';
-        setError(message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     void fetchReports();
-  }, []);
+  }, [fetchReports]);
+
+  const handleUpload = async () => {
+    const patientMongoId = localStorage.getItem('userId');
+    if (!patientMongoId) {
+      setError('No patient id found. Please login again.');
+      return;
+    }
+
+    if (!uploadFile) {
+      setError('Please choose a document to upload.');
+      return;
+    }
+    if (!uploadHospitalId.trim()) {
+      setError('Hospital id is required to upload.');
+      return;
+    }
+    if (!uploadRecordType.trim()) {
+      setError('Record type is required to upload.');
+      return;
+    }
+
+    try {
+      setUploading(true);
+      setError(null);
+
+      const formData = new FormData();
+      formData.append('document', uploadFile);
+      formData.append('patientId', patientMongoId);
+      formData.append('uploadedById', patientMongoId);
+      formData.append('uploadedByRole', 'PATIENT');
+      formData.append('hospitalId', uploadHospitalId.trim());
+      formData.append('recordType', uploadRecordType.trim());
+      if (uploadDescription.trim()) formData.append('description', uploadDescription.trim());
+
+      const response = await fetch(`${API_BASE_URL}/records`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          ...(localStorage.getItem('accessToken')
+            ? { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
+            : {}),
+        },
+      });
+
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data?.error || 'Failed to upload document');
+
+      setUploadFile(null);
+      setUploadDescription('');
+      await fetchReports();
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Upload failed';
+      setError(message);
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleDownload = async (report: UiHealthReport) => {
     try {
@@ -133,7 +188,7 @@ const PatientHealthRecords = () => {
     }
   };
 
-  const getStatusColor = (status) => {
+  const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'completed': return 'bg-green-100 text-green-800';
       case 'pending': return 'bg-yellow-100 text-yellow-800';
@@ -142,9 +197,8 @@ const PatientHealthRecords = () => {
     }
   };
 
-  const getTypeIcon = (type) => {
+  const getTypeIcon = (type: string) => {
     switch (type.toLowerCase()) {
-      case 'physical exam': return <Activity className="w-5 h-5 text-blue-600" />;
       case 'laboratory': return <FileText className="w-5 h-5 text-purple-600" />;
       case 'consultation': return <Heart className="w-5 h-5 text-red-600" />;
       case 'imaging': return <Eye className="w-5 h-5 text-green-600" />;
@@ -201,7 +255,6 @@ const PatientHealthRecords = () => {
                 className="px-4 py-2 border border-cyan-700 bg-black/30 text-white rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
               >
                 <option value="all">All Types</option>
-                <option value="physical">Physical Exam</option>
                 <option value="laboratory">Laboratory</option>
                 <option value="consultation">Consultation</option>
                 <option value="imaging">Imaging</option>
@@ -211,6 +264,55 @@ const PatientHealthRecords = () => {
                 <Filter className="w-4 h-4" />
                 Filter
               </button>
+            </div>
+          </div>
+
+          {/* Upload (Patient) */}
+          <div className="mt-5 pt-5 border-t border-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input
+                type="file"
+                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                className="w-full px-4 py-2 border border-cyan-700 bg-black/30 text-white rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 placeholder-white"
+              />
+
+              <select
+                value={uploadRecordType}
+                onChange={(e) => setUploadRecordType(e.target.value)}
+                className="px-4 py-2 border border-cyan-700 bg-black/30 text-white rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+              >
+                <option value="laboratory">Laboratory</option>
+                <option value="consultation">Consultation</option>
+                <option value="imaging">Imaging</option>
+                <option value="screening">Screening</option>
+              </select>
+
+              <input
+                type="text"
+                placeholder="Hospital ID (e.g., hos-001)"
+                value={uploadHospitalId}
+                onChange={(e) => setUploadHospitalId(e.target.value)}
+                className="w-full px-4 py-2 border border-cyan-700 bg-black/30 text-white rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 placeholder-white"
+              />
+
+              <button
+                onClick={handleUpload}
+                disabled={uploading}
+                className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <FileText className="w-4 h-4" />
+                {uploading ? 'Uploading...' : 'Upload Document'}
+              </button>
+            </div>
+
+            <div className="mt-3">
+              <input
+                type="text"
+                placeholder="Description (optional)"
+                value={uploadDescription}
+                onChange={(e) => setUploadDescription(e.target.value)}
+                className="w-full px-4 py-2 border border-cyan-700 bg-black/30 text-white rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 placeholder-white"
+              />
             </div>
           </div>
         </div>
@@ -254,19 +356,6 @@ const PatientHealthRecords = () => {
                 </div>
 
                 <p className="text-white text-sm mb-4">{report.summary}</p>
-
-                {/* Key Results Preview */}
-                <div className="bg-black/30 rounded-lg p-3 mb-4 border border-cyan-900/30">
-                  <h4 className="text-sm font-medium text-white mb-2">Key Results:</h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    {Object.entries(report.results).slice(0, 4).map(([key, value]) => (
-                      <div key={key} className="text-xs">
-                        <span className="text-white capitalize">{key.replace(/([A-Z])/g, ' $1')}:</span>
-                        <span className="text-white font-medium ml-1">{value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
 
                 <div className="flex gap-2">
                   <button 
@@ -321,22 +410,6 @@ const PatientHealthRecords = () => {
                   <div>
                     <h3 className="text-lg font-semibold text-white mb-3">Summary</h3>
                     <p className="text-white">{selectedRecord.summary}</p>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-semibold text-white mb-3">Detailed Results</h3>
-                    <div className="bg-black/30 rounded-lg p-4 border border-cyan-900/30">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {Object.entries(selectedRecord.results).map(([key, value]) => (
-                          <div key={key} className="flex justify-between items-center py-2 border-b border-cyan-900/20 last:border-b-0">
-                            <span className="text-white font-medium capitalize">
-                              {key.replace(/([A-Z])/g, ' $1')}
-                            </span>
-                            <span className="text-white font-semibold">{value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   </div>
 
                   <div className="flex gap-3 pt-4 border-t border-cyan-900/30">
