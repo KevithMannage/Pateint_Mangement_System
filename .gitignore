@@ -4,5 +4,9 @@
 # Optional: Ignore .env files and logs
 .env
 
-connection-org1
-connection-org2
+# Fabric connection profiles
+connection-org*.json
+Backend/config/connection-org*.json
+
+# Fabric wallet identities
+Backend/wallet/**/Admin.id

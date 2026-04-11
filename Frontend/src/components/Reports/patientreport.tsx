@@ -1,88 +1,137 @@
-import React, { useState } from 'react';
-import { Calendar, FileText, Download, Eye, Filter, Search, ChevronDown, Activity, Heart, Thermometer, Weight } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, FileText, Download, Eye, Filter, Search, Activity, Heart, Thermometer } from 'lucide-react';
 import DashboardNavbar from '../Patientnavbar';
+
+const API_BASE_URL = 'http://localhost:3000';
+
+type ApiMedicalRecord = {
+  _id?: string;
+  recordId: string;
+  patientId: string;
+  uploadedById: string;
+  uploadedByRole: string;
+  hospitalId: string;
+  recordType: string;
+  description?: string;
+  docCID: string;
+  createdAt?: string;
+};
+
+type UiHealthReport = {
+  recordId: string;
+  title: string;
+  date: string;
+  type: string;
+  doctor: string;
+  status: string;
+  summary: string;
+  results: Record<string, string>;
+  docCID?: string;
+};
+
 const PatientHealthRecords = () => {
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [selectedRecord, setSelectedRecord] = useState<UiHealthReport | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Mock data for health reports
-  const healthReports = [
-    {
-      id: 1,
-      title: 'Annual Physical Examination',
-      date: '2024-03-15',
-      type: 'Physical Exam',
-      doctor: 'Dr. Sarah Johnson',
-      status: 'Completed',
-      summary: 'Complete physical examination with blood work and vitals assessment.',
-      results: {
-        bloodPressure: '120/80 mmHg',
-        heartRate: '72 bpm',
-        temperature: '98.6°F',
-        weight: '165 lbs',
-        height: '5\'8"'
+  const [healthReports, setHealthReports] = useState<UiHealthReport[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [downloadingRecordId, setDownloadingRecordId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchReports = async () => {
+      const patientMongoId = localStorage.getItem('userId');
+      if (!patientMongoId) {
+        setError('No patient id found. Please login again.');
+        return;
       }
-    },
-    {
-      id: 2,
-      title: 'Blood Test Results',
-      date: '2024-02-28',
-      type: 'Laboratory',
-      doctor: 'Dr. Michael Chen',
-      status: 'Completed',
-      summary: 'Comprehensive metabolic panel and lipid profile analysis.',
-      results: {
-        cholesterol: '185 mg/dL',
-        glucose: '92 mg/dL',
-        hemoglobin: '14.2 g/dL',
-        whiteBloodCells: '7,200/μL'
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        const response = await fetch(`${API_BASE_URL}/records?patientId=${encodeURIComponent(patientMongoId)}`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(localStorage.getItem('accessToken')
+              ? { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
+              : {}),
+          },
+        });
+
+        const data = (await response.json()) as ApiMedicalRecord[] | { error?: string };
+        if (!response.ok) {
+          const message = !Array.isArray(data) && data?.error ? data.error : 'Failed to load records';
+          throw new Error(message);
+        }
+
+        const list = Array.isArray(data) ? data : [];
+
+        const mapped: UiHealthReport[] = list.map((r) => {
+          const createdAt = r.createdAt ? new Date(r.createdAt) : null;
+          const dateStr = createdAt && !Number.isNaN(createdAt.getTime()) ? createdAt.toISOString() : new Date().toISOString();
+
+          return {
+            recordId: r.recordId,
+            title: r.recordType || 'Medical Record',
+            date: dateStr,
+            type: r.recordType || 'Record',
+            doctor: `${r.uploadedByRole || 'STAFF'} (${r.uploadedById || 'N/A'})`,
+            status: 'Completed',
+            summary: r.description || 'No description provided.',
+            results: {
+              recordId: r.recordId,
+              hospitalId: r.hospitalId,
+              uploadedByRole: r.uploadedByRole,
+              cid: r.docCID,
+            },
+            docCID: r.docCID,
+          };
+        });
+
+        setHealthReports(mapped);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : 'Failed to load records';
+        setError(message);
+      } finally {
+        setLoading(false);
       }
-    },
-    {
-      id: 3,
-      title: 'Cardiology Consultation',
-      date: '2024-01-20',
-      type: 'Consultation',
-      doctor: 'Dr. Emily Rodriguez',
-      status: 'Completed',
-      summary: 'Follow-up consultation for heart palpitations with EKG.',
-      results: {
-        ekg: 'Normal sinus rhythm',
-        bloodPressure: '118/76 mmHg',
-        heartRate: '68 bpm',
-        recommendation: 'Continue monitoring'
-      }
-    },
-    {
-      id: 4,
-      title: 'X-Ray Chest',
-      date: '2023-12-10',
-      type: 'Imaging',
-      doctor: 'Dr. Robert Kim',
-      status: 'Completed',
-      summary: 'Chest X-ray for routine screening and cough evaluation.',
-      results: {
-        findings: 'Clear lungs, normal heart size',
-        impression: 'No acute abnormalities',
-        followUp: 'None required'
-      }
-    },
-    {
-      id: 5,
-      title: 'Dermatology Screening',
-      date: '2023-11-05',
-      type: 'Screening',
-      doctor: 'Dr. Lisa Park',
-      status: 'Completed',
-      summary: 'Annual skin cancer screening and mole evaluation.',
-      results: {
-        findings: 'Two benign moles identified',
-        recommendation: 'Annual follow-up',
-        biopsy: 'Not required'
-      }
+    };
+
+    void fetchReports();
+  }, []);
+
+  const handleDownload = async (report: UiHealthReport) => {
+    try {
+      setDownloadingRecordId(report.recordId);
+      setError(null);
+
+      const response = await fetch(`${API_BASE_URL}/records/${encodeURIComponent(report.recordId)}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(localStorage.getItem('accessToken')
+            ? { Authorization: `Bearer ${localStorage.getItem('accessToken')}` }
+            : {}),
+        },
+      });
+
+      const data = (await response.json()) as { documentUrl?: string; docCID?: string; error?: string };
+      if (!response.ok) throw new Error(data?.error || 'Failed to fetch document link');
+
+      const documentUrl = data.documentUrl || (report.docCID ? `https://gateway.pinata.cloud/ipfs/${report.docCID}` : undefined);
+      if (!documentUrl) throw new Error('No document URL available for this record');
+
+      window.open(documentUrl, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Download failed';
+      setError(message);
+    } finally {
+      setDownloadingRecordId(null);
     }
-  ];
+  };
 
   const getStatusColor = (status) => {
     switch (status.toLowerCase()) {
@@ -104,12 +153,16 @@ const PatientHealthRecords = () => {
     }
   };
 
-  const filteredReports = healthReports.filter(report => {
-    const matchesFilter = selectedFilter === 'all' || report.type.toLowerCase().includes(selectedFilter.toLowerCase());
-    const matchesSearch = report.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                         report.doctor.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesFilter && matchesSearch;
-  });
+  const filteredReports = useMemo(() => {
+    return healthReports.filter((report) => {
+      const matchesFilter = selectedFilter === 'all' || report.type.toLowerCase().includes(selectedFilter.toLowerCase());
+      const matchesSearch =
+        report.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        report.doctor.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        report.summary.toLowerCase().includes(searchTerm.toLowerCase());
+      return matchesFilter && matchesSearch;
+    });
+  }, [healthReports, searchTerm, selectedFilter]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
@@ -121,6 +174,12 @@ const PatientHealthRecords = () => {
           <h1 className="text-3xl font-bold text-white mb-2 drop-shadow">Health Records</h1>
           <p className="text-white">View and manage your medical history and test results</p>
         </div>
+
+        {error && (
+          <div className="bg-black/40 backdrop-blur-xl rounded-2xl shadow-lg border border-red-400/30 p-4 mb-6">
+            <p className="text-red-200">{error}</p>
+          </div>
+        )}
 
         {/* Search and Filter Bar */}
         <div className="bg-black/40 backdrop-blur-xl rounded-2xl shadow-lg border border-white/20 p-6 mb-6">
@@ -158,8 +217,13 @@ const PatientHealthRecords = () => {
 
         {/* Records Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {loading && (
+            <div className="bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 p-6 text-white">
+              Loading records...
+            </div>
+          )}
           {filteredReports.map((report) => (
-            <div key={report.id} className="bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 hover:shadow-xl transition-shadow">
+            <div key={report.recordId} className="bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 hover:shadow-xl transition-shadow">
               <div className="p-6">
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex items-center gap-3">
@@ -212,9 +276,13 @@ const PatientHealthRecords = () => {
                     <Eye className="w-4 h-4" />
                     View Details
                   </button>
-                  <button className="px-4 py-2 border border-cyan-700 text-white rounded-lg hover:bg-cyan-900/30 transition-colors flex items-center gap-2 text-sm shadow">
+                  <button
+                    onClick={() => handleDownload(report)}
+                    disabled={downloadingRecordId === report.recordId}
+                    className="px-4 py-2 border border-cyan-700 text-white rounded-lg hover:bg-cyan-900/30 transition-colors flex items-center gap-2 text-sm shadow disabled:opacity-60"
+                  >
                     <Download className="w-4 h-4" />
-                    Download
+                    {downloadingRecordId === report.recordId ? 'Downloading...' : 'Download'}
                   </button>
                 </div>
               </div>
@@ -272,9 +340,12 @@ const PatientHealthRecords = () => {
                   </div>
 
                   <div className="flex gap-3 pt-4 border-t border-cyan-900/30">
-                    <button className="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center justify-center gap-2 shadow">
+                    <button
+                      onClick={() => handleDownload(selectedRecord)}
+                      className="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center justify-center gap-2 shadow"
+                    >
                       <Download className="w-4 h-4" />
-                      Download Report
+                      {downloadingRecordId === selectedRecord.recordId ? 'Downloading...' : 'Download Report'}
                     </button>
                     <button 
                       onClick={() => setSelectedRecord(null)}

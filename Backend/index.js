@@ -5,6 +5,7 @@ import DoctorRoutes from './Routes/DoctorRoutes.js';
 import PatientRoutes from './Routes/PatientRoutes.js';
 import chatRoutes from './Routes/chatRoutes.js';
 import appointmentRoutes from './Routes/AppointmentRoutes.js';
+import medicalRecordRoutes from './Routes/MedicalRecordRoutes.js';
 import errorHandler from './Middleware/errorHandler.js';
 import cors from 'cors';
 dotenv.config();
@@ -31,6 +32,7 @@ app.use('/doctor', DoctorRoutes);
 app.use('/patient', PatientRoutes);
 app.use('/chat', chatRoutes);
 app.use('/appointments', appointmentRoutes);
+app.use('/records', medicalRecordRoutes);
 
 // Start server
 app.listen(PORT, () => {

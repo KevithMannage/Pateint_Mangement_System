@@ -2,3 +2,9 @@
 node_modules
 org1
 org2
+
+# Fabric connection profiles (kept inside Backend)
+config/connection-org*.json
+
+# Fabric wallet identities
+wallet/**/Admin.id
