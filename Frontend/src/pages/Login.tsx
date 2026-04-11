@@ -75,9 +75,9 @@ const Login = () => {
         localStorage.setItem("accessToken", token);
         localStorage.setItem("isLoggedIn", "true");
         localStorage.setItem("loggedInUser", data.user?.name || data.user?.email || email);
-        localStorage.setItem("userId", data.user?._id || data.user?.id);
+        localStorage.setItem("userId", data.user.user?._id || data.user?.id);
         console.log('Stored in localStorage:')
-
+        
         console.log('Stored in localStorage:', {
           accessToken: localStorage.getItem("accessToken"),
           isLoggedIn: localStorage.getItem("isLoggedIn"),
