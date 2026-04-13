@@ -43,6 +43,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
       localStorage.setItem("isDoctor",  response.data.user.role === 'doctor' ? "true" : "false");
       localStorage.setItem("accessToken", response.data.accessToken);
       localStorage.setItem("refreshToken", response.data.refreshToken);
+      localStorage.setItem("userId", response.data.user._id);
       setErrors({ general: "✅ Login successful! Redirecting..." });
 
       // Redirect to dashboard after a short delay
