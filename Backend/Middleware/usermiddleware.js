@@ -25,3 +25,20 @@ export const authenticateToken = (req, res, next) => {
     next();
   });
 };
+
+export const requireRole = (...allowedRoles) => {
+  const allowed = allowedRoles
+    .filter(Boolean)
+    .map((r) => String(r).toLowerCase());
+
+  return (req, res, next) => {
+    const role = String(req.user?.role || '').toLowerCase();
+    if (!role) return res.status(401).json({ message: 'Unauthorized' });
+    if (allowed.length > 0 && !allowed.includes(role)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    next();
+  };
+};
+
+export const requireDoctor = requireRole('doctor', 'Doctor');

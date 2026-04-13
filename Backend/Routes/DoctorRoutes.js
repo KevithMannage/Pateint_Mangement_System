@@ -18,8 +18,20 @@
 // export default router;
 
 import express from 'express';
-import { signupUser, loginUser,resetPassword,forgetPassword,updateinformation,getinformation,refreshToken,searchPatient,getinformationpatient } from '../Controller/doctorcontroller.js';
-import { authenticateToken } from '../Middleware/usermiddleware.js';
+import {
+	signupUser,
+	loginUser,
+	resetPassword,
+	forgetPassword,
+	updateinformation,
+	getinformation,
+	refreshToken,
+	searchPatient,
+	getinformationpatient,
+	upsertMedicalHistoryForPatient,
+	updateMedicalHistoryById,
+} from '../Controller/doctorcontroller.js';
+import { authenticateToken, requireDoctor } from '../Middleware/usermiddleware.js';
 const router = express.Router();
 
 
@@ -33,7 +45,11 @@ router.get('/getinformation', authenticateToken, getinformation);
 router.post('/refresh', refreshToken);
 // Login a doctor
 router.post('/login', loginUser);
-router.get('/searchpatient', searchPatient);
-router.get('/getinformationpatient',getinformationpatient);
+router.get('/searchpatient', authenticateToken, requireDoctor, searchPatient);
+router.get('/getinformationpatient', authenticateToken, requireDoctor, getinformationpatient);
+
+// Doctor adds/updates medical history (only for patients with confirmed appointment)
+router.post('/medicalhistory', authenticateToken, requireDoctor, upsertMedicalHistoryForPatient);
+router.put('/medicalhistory/:id', authenticateToken, requireDoctor, updateMedicalHistoryById);
 
 export default router;

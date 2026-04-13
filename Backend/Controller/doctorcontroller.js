@@ -325,11 +325,13 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import User from '../Models/Doctor.js';
 import Patient from '../Models/Patient.js';
 import nodemailer from 'nodemailer';
 import Parameters from '../Models/parameterss.js';
 import Medical from "../Models/MedicalHistory.js";
+import Appointment from '../Models/Appoinments.js';
 
 dotenv.config();
 
@@ -651,19 +653,33 @@ export const refreshToken = (req, res) => {
 
  export const searchPatient = async (req, res) => {
   try {
-      // Extract the 'name' from the request body
-      const {id} = req.query;
-      // Validate that the 'id' parameter is provided
+      const doctorId = String(req.user?.userId || '');
+      const { id } = req.query;
+
       if (!id) {
           return res.status(400).json({ error: "Patient ID is required." });
       }
-      // Query MongoDB for patients with a partial ID match (case-insensitive)
-      const patients = await Patient.find({ national_id: { $regex: id, $options: "i" } });
-      if (patients.length === 0) {
-          return res.status(404).json({ message: "No patient found." });
+
+      // Only allow searching among patients who have a CONFIRMED/COMPLETED appointment with this doctor
+      const appointmentPatientIds = await Appointment.distinct('patientId', {
+        doctorId,
+        status: { $in: ['CONFIRMED', 'COMPLETED'] },
+      });
+
+      const patientObjectIds = appointmentPatientIds
+        .filter((pid) => mongoose.isValidObjectId(pid))
+        .map((pid) => new mongoose.Types.ObjectId(pid));
+
+      if (patientObjectIds.length === 0) {
+        return res.status(200).json([]);
       }
 
-      res.status(200).json(patients);
+      const patients = await Patient.find({
+        _id: { $in: patientObjectIds },
+        national_id: { $regex: String(id), $options: "i" },
+      }).select('-password -resetPasswordToken -resetPasswordExpires -__v');
+
+      return res.status(200).json(patients);
   } catch (error) {
       console.error("Error searching patient:", error);
       res.status(500).json({ error: "Internal server error." });
@@ -673,35 +689,166 @@ export const refreshToken = (req, res) => {
 
 export const getinformationpatient = async (req, res) => {
   try {
-    const {id} = req.query;
+    const doctorId = String(req.user?.userId || '');
+    const { id } = req.query;
 
-   
-    const patient=await Patient.findOne({national_id: id }).lean();
-     console.log(patient);
-      console.log(patient.fullname);
-    // Find parameter details for this patient
-    const parameters = await Parameters.findOne({ patient_id: patient._id }).lean();
-    
-    console.log("Fetched Parameters:", parameters);
-    // Find medical records for this patient
-    const records = await Medical.find({ patient_id: patient._id }).lean();
-
-    console.log("Fetched Records:", records);
-
-    // If no parameters, return 404
-    if (!parameters) {
-      return res.status(404).json({ message: "No parameter details found for this user" });
+    if (!id) {
+      return res.status(400).json({ message: 'Patient ID is required' });
     }
 
-    // Return user profile, parameter details, and medical records
-    res.json({
+    const patient = await Patient.findOne({ national_id: id })
+      .select('-password -resetPasswordToken -resetPasswordExpires -__v')
+      .lean();
+
+    if (!patient) {
+      return res.status(404).json({ message: 'No patient found.' });
+    }
+
+    const hasConfirmed = await Appointment.exists({
+      patientId: String(patient._id),
+      doctorId,
+      status: { $in: ['CONFIRMED', 'COMPLETED'] },
+    });
+
+    if (!hasConfirmed) {
+      return res.status(403).json({ message: 'You can only view/update patients who have a confirmed appointment with you.' });
+    }
+
+    const parameters = await Parameters.findOne({ patient_id: String(patient._id) }).lean();
+    const records = await Medical.find({ patient_id: String(patient._id) }).lean();
+
+    return res.json({
       message: "User profile with parameter details and medical records",
+      patient,
       parameters,
-      records, // will be an array [] if no records found
-     
+      records,
     });
   } catch (error) {
     console.error("Error fetching user information:", error);
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+const pickUpdateFields = (body) => {
+  const allowed = [
+    'identifications',
+    'prescriptions',
+    'notes',
+    'riskLevel',
+    'chiefComplaint',
+    'treatmentPlan',
+    'followUpDate',
+    'chronicDiseases',
+    'allergies',
+    'date',
+  ];
+  const update = {};
+  for (const key of allowed) {
+    if (body[key] !== undefined) update[key] = body[key];
+  }
+  return update;
+};
+
+// POST /doctor/medicalhistory
+// Creates or updates medical history for a patient, only if there's a CONFIRMED/COMPLETED appointment with this doctor.
+export const upsertMedicalHistoryForPatient = async (req, res) => {
+  try {
+    const doctorId = String(req.user?.userId || '69d3be4a7b116760e18df84c');
+
+    const {
+      patient_id,
+      patientNationalId,
+      appointmentId,
+    } = req.body;
+
+    let patientId = patient_id ? String(patient_id) : '';
+    if (!patientId && patientNationalId) {
+      const patient = await Patient.findOne({ national_id: patientNationalId }).select('_id').lean();
+      if (!patient) return res.status(404).json({ message: 'No patient found.' });
+      patientId = String(patient._id);
+    }
+
+    if (!patientId) {
+      return res.status(400).json({ message: 'patient_id or patientNationalId is required' });
+    }
+
+    const appointmentFilter = {
+      patientId,
+      doctorId,
+      status: { $in: ['CONFIRMED', 'COMPLETED'] },
+    };
+
+    if (appointmentId) appointmentFilter.appointmentId = String(appointmentId);
+
+    const appointment = await Appointment.findOne(appointmentFilter).sort({ date: -1 }).lean();
+    if (!appointment) {
+      return res.status(403).json({ message: 'No confirmed appointment found for this patient with you.' });
+    }
+
+    const update = pickUpdateFields(req.body);
+    const upsertFilter = {
+      patient_id: patientId,
+      doctor_id: doctorId,
+      appointmentId: appointment.appointmentId,
+    };
+
+    const record = await Medical.findOneAndUpdate(
+      upsertFilter,
+      {
+        $set: {
+          ...update,
+          patient_id: patientId,
+          doctor_id: doctorId,
+          appointmentId: appointment.appointmentId,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    return res.status(200).json({
+      message: 'Medical history saved',
+      record,
+      appointment: { appointmentId: appointment.appointmentId, status: appointment.status, date: appointment.date },
+    });
+  } catch (error) {
+    console.error('Error upserting medical history:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// PUT /doctor/medicalhistory/:id
+// Updates an existing medical history entry (doctor can only update their own, and only if appointment is confirmed).
+export const updateMedicalHistoryById = async (req, res) => {
+  try {
+    const doctorId = String(req.user?.userId || '');
+    const historyId = req.params.id;
+
+    const existing = await Medical.findById(historyId);
+    if (!existing) return res.status(404).json({ message: 'Medical history not found' });
+
+    if (String(existing.doctor_id) !== doctorId) {
+      return res.status(403).json({ message: 'You can only update your own medical history entries.' });
+    }
+
+    const patientId = String(existing.patient_id);
+    const appointmentFilter = {
+      patientId,
+      doctorId,
+      status: { $in: ['CONFIRMED', 'COMPLETED'] },
+    };
+    if (existing.appointmentId) appointmentFilter.appointmentId = String(existing.appointmentId);
+
+    const ok = await Appointment.exists(appointmentFilter);
+    if (!ok) {
+      return res.status(403).json({ message: 'No confirmed appointment found for this patient with you.' });
+    }
+
+    const update = pickUpdateFields(req.body);
+    const updated = await Medical.findByIdAndUpdate(historyId, { $set: update }, { new: true });
+
+    return res.status(200).json({ message: 'Medical history updated', record: updated });
+  } catch (error) {
+    console.error('Error updating medical history:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
