@@ -594,10 +594,7 @@ export const getinformation = async (req, res) => {
       return res.status(400).json({ message: "Invalid user data" });
     }
 
-    // Find parameter details for this patient
-    const parameters = await Parameters.findOne({ patient_id: user.userId }).lean();
-    
-    
+
     // Find medical records for this patient
     const records = await Medical.find({ patient_id: user.userId }).lean();
 
@@ -605,17 +602,11 @@ export const getinformation = async (req, res) => {
     console.log(Healthcare);
     console.log("Fetched Records:", records);
 
-    // If no parameters, return 404
-    if (!parameters) {
-      return res.status(404).json({ message: "No parameter details found for this user" });
-    }
 
     // Return user profile, parameter details, and medical records
     res.json({
-      message: "User profile with parameter details and medical records",
-      user,
-      parameters,
-      records, // will be an array [] if no records found
+      message: "User profilemedical records",
+      records, 
       Healthcare,
     });
   } catch (error) {
