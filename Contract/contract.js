@@ -451,6 +451,66 @@ class HospitalContract extends Contract {
         }
         return JSON.stringify(history);
     }
+
+    // ════════════════════════════════════════════════════════════════════
+    // MEDICAL HISTORY INTEGRITY (HASH ANCHOR)
+    // Stores an immutable hash of the off-chain MongoDB medical-history record.
+    // ════════════════════════════════════════════════════════════════════
+
+    async storeMedicalHistoryHash(ctx, historyId, patientId, doctorId, appointmentId, recordHash, timestamp) {
+        if (!historyId) throw new Error('historyId is required');
+        if (!patientId) throw new Error('patientId is required');
+        if (!doctorId) throw new Error('doctorId is required');
+        if (!recordHash) throw new Error('recordHash is required');
+
+        const key = `MHHASH-${historyId}`;
+        const existing = await ctx.stub.getState(key);
+        let previousHash = null;
+        if (existing && existing.length > 0) {
+            try {
+                const parsed = JSON.parse(existing.toString());
+                previousHash = parsed.recordHash || null;
+            } catch (e) {
+                previousHash = null;
+            }
+        }
+
+        const txTimestamp = ctx.stub.getTxTimestamp();
+        const storedAt = timestamp || new Date(txTimestamp.seconds.low * 1000).toISOString();
+
+        const payload = {
+            historyId,
+            patientId,
+            doctorId,
+            appointmentId: appointmentId || '',
+            recordHash,
+            previousHash,
+            storedAt,
+            storedByMSP: ctx.clientIdentity.getMSPID(),
+            txId: ctx.stub.getTxID(),
+        };
+
+        await ctx.stub.putState(key, Buffer.from(JSON.stringify(payload)));
+        await this._writeLog(ctx, patientId, historyId, doctorId, 'DOCTOR', 'MEDICAL_HISTORY_HASH_STORED', `Hash anchored for medical history ${historyId}`);
+        ctx.stub.setEvent('MedicalHistoryHashStored', Buffer.from(JSON.stringify({ historyId, patientId }))); 
+        return JSON.stringify(payload);
+    }
+
+    async getMedicalHistoryHash(ctx, historyId) {
+        if (!historyId) throw new Error('historyId is required');
+        const key = `MHHASH-${historyId}`;
+        const data = await ctx.stub.getState(key);
+        if (!data || data.length === 0) throw new Error(`No medical history hash found for historyId ${historyId}`);
+        return data.toString();
+    }
+
+    async verifyMedicalHistoryHash(ctx, historyId, expectedHash) {
+        if (!historyId) throw new Error('historyId is required');
+        if (!expectedHash) throw new Error('expectedHash is required');
+        const entryStr = await this.getMedicalHistoryHash(ctx, historyId);
+        const entry = JSON.parse(entryStr);
+        return JSON.stringify({ verified: entry.recordHash === expectedHash, onChainHash: entry.recordHash, expectedHash });
+    }
 }
 
 exports.contracts = [HospitalContract];

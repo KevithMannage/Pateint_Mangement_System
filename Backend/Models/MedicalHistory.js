@@ -4,6 +4,10 @@ const medicalHistorySchema = new mongoose.Schema({
     patient_id:      { type: String, required: true, index: true },
     doctor_id:       { type: String, required: true },
     appointmentId:   { type: String },        // ← link to appointment
+
+    // Blockchain integrity
+    blockchainHash:  { type: String, index: true },
+    blockchainStoredAt: { type: Date },
     
     // Clinical details
     identifications: { type: String, default: '' },   // diagnosis

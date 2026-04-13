@@ -326,18 +326,64 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
+import crypto from 'crypto';
 import User from '../Models/Doctor.js';
 import Patient from '../Models/Patient.js';
 import nodemailer from 'nodemailer';
 import Parameters from '../Models/parameterss.js';
 import Medical from "../Models/MedicalHistory.js";
 import Appointment from '../Models/Appoinments.js';
+import { submitTx, evaluateTx, getOrgConfig } from '../services/fabricService.js';
 
 dotenv.config();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_REFRESH_SECRET = process.env.REFRESH_TOKEN_SECRET;
 let refreshTokens = [];
+
+const resolveOrg = (req) => {
+  const msp = req.headers['x-msp-id'] || 'Org1MSP';
+  return { orgConfig: getOrgConfig(msp), mspId: msp };
+};
+
+const stableStringify = (value) => {
+  if (value === null || value === undefined) return 'null';
+  if (value instanceof Date) return JSON.stringify(value.toISOString());
+  const t = typeof value;
+  if (t === 'number' || t === 'boolean' || t === 'string') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (t !== 'object') return JSON.stringify(String(value));
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+};
+
+const buildMedicalHistoryHashPayload = (record) => {
+  const followUp = record?.followUpDate ? new Date(record.followUpDate).toISOString() : null;
+  const date = record?.date ? new Date(record.date).toISOString() : null;
+
+  return {
+    _id: record?._id ? String(record._id) : '',
+    patient_id: record?.patient_id ? String(record.patient_id) : '',
+    doctor_id: record?.doctor_id ? String(record.doctor_id) : '',
+    appointmentId: record?.appointmentId ? String(record.appointmentId) : '',
+
+    identifications: record?.identifications ?? '',
+    prescriptions: record?.prescriptions ?? '',
+    notes: record?.notes ?? '',
+    riskLevel: record?.riskLevel ?? 'LOW',
+    chiefComplaint: record?.chiefComplaint ?? '',
+    treatmentPlan: record?.treatmentPlan ?? '',
+    followUpDate: followUp,
+    chronicDiseases: Array.isArray(record?.chronicDiseases) ? record.chronicDiseases : [],
+    allergies: Array.isArray(record?.allergies) ? record.allergies : [],
+    date,
+  };
+};
+
+const hashMedicalHistory = (record) => {
+  const payload = buildMedicalHistoryHashPayload(record);
+  return crypto.createHash('sha256').update(stableStringify(payload)).digest('hex');
+};
 
 // Controller for user signup
 export const signupUser = async (req, res) => {
@@ -691,6 +737,7 @@ export const getinformationpatient = async (req, res) => {
   try {
     const doctorId = String(req.user?.userId || '');
     const { id } = req.query;
+    const validate = String(req.query.validate || '').toLowerCase() === 'true';
 
     if (!id) {
       return res.status(400).json({ message: 'Patient ID is required' });
@@ -717,11 +764,26 @@ export const getinformationpatient = async (req, res) => {
     const parameters = await Parameters.findOne({ patient_id: String(patient._id) }).lean();
     const records = await Medical.find({ patient_id: String(patient._id) }).lean();
 
+    const recordsOut = validate
+      ? records.map((r) => {
+          const computedHash = hashMedicalHistory(r);
+          const storedHash = r.blockchainHash || null;
+          return {
+            ...r,
+            integrity: {
+              computedHash,
+              storedHash,
+              matchesStored: storedHash ? computedHash === storedHash : false,
+            },
+          };
+        })
+      : records;
+
     return res.json({
       message: "User profile with parameter details and medical records",
       patient,
       parameters,
-      records,
+      records: recordsOut,
     });
   } catch (error) {
     console.error("Error fetching user information:", error);
@@ -805,9 +867,35 @@ export const upsertMedicalHistoryForPatient = async (req, res) => {
       { upsert: true, new: true }
     );
 
+    const recordHash = hashMedicalHistory(record);
+
+    try {
+      const { orgConfig } = resolveOrg(req);
+      await submitTx(
+        orgConfig,
+        'storeMedicalHistoryHash',
+        record._id.toString(),
+        patientId,
+        doctorId,
+        appointment.appointmentId,
+        recordHash,
+        new Date().toISOString()
+      );
+
+      await Medical.findByIdAndUpdate(record._id, {
+        blockchainHash: recordHash,
+        blockchainStoredAt: new Date(),
+      });
+      record.blockchainHash = recordHash;
+      record.blockchainStoredAt = new Date();
+    } catch (chainErr) {
+      console.warn('[blockchain] medical history hash store failed:', chainErr?.message || chainErr);
+    }
+
     return res.status(200).json({
       message: 'Medical history saved',
       record,
+      blockchainHash: recordHash,
       appointment: { appointmentId: appointment.appointmentId, status: appointment.status, date: appointment.date },
     });
   } catch (error) {
@@ -846,9 +934,81 @@ export const updateMedicalHistoryById = async (req, res) => {
     const update = pickUpdateFields(req.body);
     const updated = await Medical.findByIdAndUpdate(historyId, { $set: update }, { new: true });
 
-    return res.status(200).json({ message: 'Medical history updated', record: updated });
+    const recordHash = hashMedicalHistory(updated);
+
+    try {
+      const { orgConfig } = resolveOrg(req);
+      await submitTx(
+        orgConfig,
+        'storeMedicalHistoryHash',
+        updated._id.toString(),
+        String(updated.patient_id),
+        String(updated.doctor_id),
+        String(updated.appointmentId || ''),
+        recordHash,
+        new Date().toISOString()
+      );
+
+      await Medical.findByIdAndUpdate(updated._id, {
+        blockchainHash: recordHash,
+        blockchainStoredAt: new Date(),
+      });
+      updated.blockchainHash = recordHash;
+      updated.blockchainStoredAt = new Date();
+    } catch (chainErr) {
+      console.warn('[blockchain] medical history hash update failed:', chainErr?.message || chainErr);
+    }
+
+    return res.status(200).json({ message: 'Medical history updated', record: updated, blockchainHash: recordHash });
   } catch (error) {
     console.error('Error updating medical history:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// GET /doctor/medicalhistory/:id/verify
+// Verifies a Mongo medical history record against the hash anchored on Fabric.
+export const verifyMedicalHistoryById = async (req, res) => {
+  try {
+    const doctorId = String(req.user?.userId || '69d3be4a7b116760e18df84c');
+    const historyId = String(req.params.id || '');
+    if (!historyId) return res.status(400).json({ message: 'historyId is required' });
+
+    const record = await Medical.findById(historyId).lean();
+    if (!record) return res.status(404).json({ message: 'Medical history not found' });
+    if (String(record.doctor_id) !== doctorId) {
+      return res.status(403).json({ message: 'You can only verify your own medical history entries.' });
+    }
+
+    const computedHash = hashMedicalHistory(record);
+    const mongoHash = record.blockchainHash || null;
+
+    let onChain = null;
+    let onChainHash = null;
+    try {
+      const { orgConfig } = resolveOrg(req);
+      onChain = await evaluateTx(orgConfig, 'getMedicalHistoryHash', historyId);
+      if (typeof onChain === 'string') {
+        try { onChain = JSON.parse(onChain); } catch (e) { /* ignore */ }
+      }
+      onChainHash = onChain?.recordHash || null;
+    } catch (err) {
+      // Fabric unavailable or chaincode not deployed
+      onChain = null;
+      onChainHash = null;
+    }
+
+    return res.status(200).json({
+      historyId,
+      computedHash,
+      mongoHash,
+      onChainHash,
+      matchesMongoHash: mongoHash ? computedHash === mongoHash : false,
+      matchesOnChain: onChainHash ? computedHash === onChainHash : false,
+      onChain,
+    });
+  } catch (error) {
+    console.error('Error verifying medical history:', error);
     return res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
