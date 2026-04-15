@@ -103,43 +103,79 @@ import { useState, useEffect } from "react";
 import DashboardNavbar from '../components/DashboardNavbar';
 import { TextField, Paper, Typography, Box } from '@mui/material';
 import axios from 'axios';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 // Define a simplified Patient type
 type RawPatient = {
   _id: string;
   fullname: string;
   phone: string;
+  national_id?: string;
 };
+
 
 const useQuery = () => {
   return new URLSearchParams(useLocation().search);
 };
 
 function AddPatient() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [availablePatients, setAvailablePatients] = useState<RawPatient[]>([]);
   const [error, setError] = useState<string | null>(null);
   const query = useQuery();
   const patientId = query.get('id');
 
+  const isCanceledRequest = (err: unknown) => {
+    if (axios.isAxiosError(err)) return err.code === 'ERR_CANCELED';
+    return err instanceof Error && err.name === 'CanceledError';
+  };
+
   useEffect(() => {
-    const fetchPatients = async () => {
+    const queryId = (search || patientId || '').trim();
+    if (!queryId) {
+      setAvailablePatients([]);
+      setError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(async () => {
       try {
-        const response = await axios.get(`http://localhost:3000/doctor/searchpatient?id=${search}`);
+        const token = localStorage.getItem('accessToken');
+        const response = await axios.get(
+          `http://localhost:3000/doctor/searchpatient?id=${encodeURIComponent(queryId)}`,
+          {
+            signal: controller.signal,
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          }
+        );
+
         const patients = Array.isArray(response.data) ? response.data : [response.data];
         setAvailablePatients(patients);
         setError(null);
-      } catch (err) {
+      } catch (err: unknown) {
+        // Ignore cancellations when user keeps typing
+        if (isCanceledRequest(err)) return;
         setError('Failed to fetch patients. Please try again.');
         console.error(err);
       }
-    };
+    }, 300);
 
-    if (search || patientId) {
-      fetchPatients();
-    }
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [search, patientId]);
+
+  const onSelectPatient = (p: RawPatient) => {
+    const nationalId = (p.national_id || '').trim();
+    if (!nationalId) {
+      setError('Selected patient has no national_id to open records.');
+      return;
+    }
+    navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}`);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-[#10131a] to-[#181c24] relative overflow-hidden">
@@ -222,13 +258,18 @@ function AddPatient() {
                       borderRadius: 2,
                       background: 'rgba(0, 40, 60, 0.95)',
                       boxShadow: '0 2px 8px #00eaff33',
+                      cursor: 'pointer',
                     }}
+                    onClick={() => onSelectPatient(p)}
                   >
                     <Typography fontWeight={600} color="#e0f7fa">
                       {p.fullname}
                     </Typography>
                     <Typography variant="body2" color="#80deea">
                       Phone: {p.phone}
+                    </Typography>
+                    <Typography variant="body2" color="#80deea">
+                      NIC: {p.national_id || 'N/A'}
                     </Typography>
                   </Paper>
                 ))

@@ -18,6 +18,8 @@ import {
   getEmergencyRecords,
   logPatientRecordAction,
   getPatientAuditLog,
+  getPatientAuditLogPublic,
+  getPatientAuditDoctors,
   getRecordAuditLog,
   getActorAuditLog,
   getAuditLogByAction,
@@ -30,11 +32,13 @@ const upload = multer({
 });
 
 // On-chain query helpers (place before "/:id")
-router.get('/onchain/patient/:patientId', getPatientOwnRecordsOnChain);
+router.get('/onchain/patient/:patientId', getPatientOwnRecordsOnChain); //doc histories
 router.get('/onchain/patient/:patientId/type/:recordType', getPatientRecordsByTypeOnChain);
 
 // Audit
 router.post('/audit/manual', logPatientRecordAction);
+router.get('/audit/patient/:patientId/public', getPatientAuditLogPublic);
+router.get('/audit/patient/:patientId/doctors', getPatientAuditDoctors);
 router.get('/audit/patient/:patientId', getPatientAuditLog);
 router.get('/audit/patient/:patientId/record/:recordId', getRecordAuditLog);
 router.get('/audit/patient/:patientId/actor/:actorId', getActorAuditLog);

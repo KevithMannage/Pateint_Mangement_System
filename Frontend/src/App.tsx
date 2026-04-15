@@ -16,6 +16,7 @@ import Dashboardnew from './pages/Dashboardnew';
 import MedicalRecordDetail from './components/NewPatient/MedicalRecordDetail';
 import ReportWrapper from './pages/reports';
 import AddPatient from './pages/AddPatient';
+import DoctorPatientMedicalHistory from './pages/DoctorPatientMedicalHistory';
 import Settings from './pages/Settings';
 import MedicalHistory from './components/NewPatient/MedicalHistory'
 import Messaging from './components/NewPatient/Messaging'
@@ -47,6 +48,7 @@ function App() {
         <Route path="/new-patient" element={<NewPatient />} />
         <Route path="/medical-record/:id" element={<MedicalRecordDetail />} />
         <Route path="/addpatient" element={<AddPatient />} />
+        <Route path="/doctor/patient" element={<DoctorPatientMedicalHistory />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/medicalhistory" element={<MedicalHistory/>}/>
         {/* Add more routes as needed */}

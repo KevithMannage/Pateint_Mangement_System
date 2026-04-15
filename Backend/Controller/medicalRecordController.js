@@ -367,6 +367,72 @@ export const getPatientAuditLog = async (req, res) => {
   }
 };
 
+// Public variant: redacts sensitive fields (no auth)
+export const getPatientAuditLogPublic = async (req, res) => {
+  try {
+    const { orgConfig } = resolveOrg(req);
+    const logs = await evaluateTx(orgConfig, 'getPatientAuditLog', req.params.patientId);
+
+    const redacted = Array.isArray(logs)
+      ? logs.map((l) => ({
+          txId: l?.txId,
+          timestamp: l?.timestamp,
+          patientId: l?.patientId,
+          recordId: l?.recordId,
+          actionType: l?.actionType,
+          actorRole: l?.actorRole,
+        }))
+      : logs;
+
+    return res.json(redacted);
+  } catch (err) {
+    console.error('[getPatientAuditLogPublic]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+// List distinct doctor actorIds present in a patient's audit log
+// Useful for UI dropdowns (grant/view/filter)
+export const getPatientAuditDoctors = async (req, res) => {
+  try {
+    const { orgConfig } = resolveOrg(req);
+    const logs = await evaluateTx(orgConfig, 'getPatientAuditLog', req.params.patientId);
+
+    if (!Array.isArray(logs)) return res.json([]);
+
+    const byDoctorId = new Map();
+    for (const entry of logs) {
+      if (!entry) continue;
+      if (String(entry.actorRole || '').toUpperCase() !== 'DOCTOR') continue;
+      const doctorId = entry.actorId ? String(entry.actorId) : '';
+      if (!doctorId) continue;
+
+      const current = byDoctorId.get(doctorId) || {
+        doctorId,
+        actorMSP: entry.actorMSP,
+        count: 0,
+        lastSeen: null,
+        actionCounts: {},
+      };
+
+      current.count += 1;
+      const actionType = entry.actionType ? String(entry.actionType) : 'UNKNOWN';
+      current.actionCounts[actionType] = (current.actionCounts[actionType] || 0) + 1;
+      if (entry.timestamp && (!current.lastSeen || String(entry.timestamp) > String(current.lastSeen))) {
+        current.lastSeen = entry.timestamp;
+      }
+      if (!current.actorMSP && entry.actorMSP) current.actorMSP = entry.actorMSP;
+
+      byDoctorId.set(doctorId, current);
+    }
+
+    return res.json(Array.from(byDoctorId.values()));
+  } catch (err) {
+    console.error('[getPatientAuditDoctors]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
 export const getRecordAuditLog = async (req, res) => {
   try {
     const { orgConfig } = resolveOrg(req);
