@@ -424,7 +424,6 @@ export const loginUser = async (req, res) => {
       degree: user.degree,
       specialization: user.specialization,
       description: user.description,
-      profileImage: user.profileImage,
     };
     const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
     const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
@@ -659,7 +658,6 @@ export const refreshToken = (req, res) => {
       degree: user.degree,
       specialization: user.specialization,
       description: user.description,
-      profileImage: user.profileImage,
     };
 
     const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '150m' });

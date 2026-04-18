@@ -17,6 +17,7 @@ type ApiDoctor = {
   national_id?: string;
   imageUrl?: string;
   image?: string;
+  profileImage?: string;
 };
 
 type UiDoctor = {
@@ -110,7 +111,7 @@ const DEFAULT_DOCTOR_IMAGE_URL =
       const list = Array.isArray(data) ? data : data.doctors || [];
 
       const normalized: UiDoctor[] = list.map((doctor, index) => {
-        const image = doctor.imageUrl || doctor.image || DEFAULT_DOCTOR_IMAGE_URL;
+        const image = doctor.profileImage || doctor.imageUrl || doctor.image || DEFAULT_DOCTOR_IMAGE_URL;
         const name = doctor.fullname || 'Doctor';
         const specialty = doctor.specialization || doctor.specialty || 'undefined';
         const degree = doctor.degree ?? 'undefined';

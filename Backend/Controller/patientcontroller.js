@@ -402,7 +402,6 @@ export const loginUser = async (req, res) => {
       national_id: user.national_id,
       age: user.age,
       sex: user.sex,
-      profileImage: user.profileImage,
     };
     const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
     const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
@@ -614,7 +613,9 @@ export const getinformation = async (req, res) => {
         .map((id) => String(id))
     )];
     const Healthcare = doctorIds.length > 0
-      ? await Doctor.find({ _id: { $in: doctorIds } }).select("-password -resetPasswordToken -resetPasswordExpires -__v").lean()
+      ? await Doctor.find({ _id: { $in: doctorIds } })
+          .select("fullname email phone role specialization hospital")
+          .lean()
       : [];
     console.log(Healthcare);
     console.log("Fetched Records:", records);
@@ -661,7 +662,6 @@ export const refreshToken = (req, res) => {
       national_id: user.national_id,
       age: user.age,
       sex: user.sex,
-      profileImage: user.profileImage,
     };
 
     const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '150m' });

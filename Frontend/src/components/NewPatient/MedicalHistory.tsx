@@ -30,10 +30,12 @@ const MedicalHistory = () => {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [records, setRecords] = useState<MedicalRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchMedicalRecords = async () => {
       try {
+        setIsLoading(true);
         const token = localStorage.getItem("accessToken");
         if (!token) {
           console.error("Access token not found.");
@@ -97,6 +99,8 @@ const MedicalHistory = () => {
       } catch (error) {
         console.error("Failed to fetch medical records:", error);
         setRecords([]);
+      } finally {
+        setIsLoading(false);
       }
     };
 
@@ -200,7 +204,14 @@ const MedicalHistory = () => {
               </div>
 
               {/* EMPTY STATE */}
-              {sortedRecords.length === 0 ? (
+              {isLoading ? (
+                <div className="flex flex-col items-center justify-center py-16 text-gray-300">
+                  <div className="h-12 w-12 animate-spin rounded-full border-4 border-gray-600 border-t-cyan-400" />
+                  <p className="mt-4 text-lg font-semibold">
+                    Loading medical history...
+                  </p>
+                </div>
+              ) : sortedRecords.length === 0 ? (
                 <div className="text-center py-12 text-gray-300">
                   <FileText className="h-16 w-16 mx-auto mb-4 opacity-40" />
                   <p className="text-lg font-semibold">
