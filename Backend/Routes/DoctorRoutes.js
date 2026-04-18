@@ -21,7 +21,7 @@ const router = express.Router();
 router.post('/signup', signupUser);
 router.post('/forgetpassword', forgetPassword);
 router.post('/resetpassword', resetPassword);
-router.post('/updateinformation', updateinformation);
+router.post('/updateinformation', authenticateToken, updateinformation);
 router.get('/getinformation', authenticateToken, getinformation);
 router.post('/refresh', refreshToken);
 // Login a doctor

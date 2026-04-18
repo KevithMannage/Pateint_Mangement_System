@@ -1,736 +1,520 @@
-
-// import { useState } from "react";
-// import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
-// import { Button } from "../../components/ui/button";
-// import { Input } from "../../components/ui/input";
-// import { Label } from "../../components/ui/label";
-// import { Badge } from "../../components/ui/badge";
-// import { Edit, Save, X, User, Heart, MapPin, Phone, Mail } from "lucide-react";
-// import { useToast } from "../../hooks/use-toast";
-
-// interface PatientData {
-//   name: string;
-//   nic: string;
-//   bloodGroup: string;
-//   sex: string;
-//   weight: string;
-//   height: string;
-//   address: string;
-//   contactNo: string;
-//   email: string;
-// }
-
-// const PatientProfile = () => {
-//   const { toast } = useToast();
-//   const [isEditing, setIsEditing] = useState(false);
-//   const [patientData, setPatientData] = useState<PatientData>({
-//     name: "John Doe",
-//     nic: "123456789V",
-//     bloodGroup: "O+",
-//     sex: "Male",
-//     weight: "70",
-//     height: "175",
-//     address: "123 Main Street, Colombo 01",
-//     contactNo: "+94 71 234 5678",
-//     email: "john.doe@email.com"
-//   });
-
-//   const [editData, setEditData] = useState<PatientData>(patientData);
-
-//   const handleEdit = () => {
-//     setEditData(patientData);
-//     setIsEditing(true);
-//   };
-
-//   const handleSave = () => {
-//     setPatientData(editData);
-//     setIsEditing(false);
-//     toast({
-//       title: "Profile Updated",
-//       description: "Your profile has been successfully updated.",
-//     });
-//   };
-
-//   const handleCancel = () => {
-//     setEditData(patientData);
-//     setIsEditing(false);
-//   };
-
-//   const handleInputChange = (field: keyof PatientData, value: string) => {
-//     setEditData(prev => ({ ...prev, [field]: value }));
-//   };
-
-//   // Removed nonEditableFields array as it's not directly used for rendering logic
-//   // and the fields are explicitly handled in JSX.
-
-//   return (
-//     <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-//       <Card className="w-full max-w-4xl mx-auto shadow-xl rounded-lg overflow-hidden">
-//         <CardHeader className="bg-gradient-to-r from-blue-600 to-blue-800 text-white p-6">
-//           <div className="flex items-center justify-between">
-//             <div className="flex items-center gap-4">
-//               <User className="h-8 w-8 text-blue-200" />
-//               <CardTitle className="text-3xl font-bold tracking-tight">Patient Profile</CardTitle>
-//             </div>
-//             {!isEditing ? (
-//               <Button
-//                 onClick={handleEdit}
-//                 className="bg-white text-blue-700 hover:bg-blue-50 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//               >
-//                 <Edit className="h-4 w-4 mr-2" />
-//                 Edit Profile
-//               </Button>
-//             ) : (
-//               <div className="flex gap-3">
-//                 <Button
-//                   onClick={handleSave}
-//                   className="bg-green-500 hover:bg-green-600 text-white focus:ring-2 focus:ring-green-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//                 >
-//                   <Save className="h-4 w-4 mr-2" />
-//                   Save
-//                 </Button>
-//                 <Button
-//                   onClick={handleCancel}
-//                   className="bg-red-500 hover:bg-red-600 text-white focus:ring-2 focus:ring-red-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//                 >
-//                   <X className="h-4 w-4 mr-2" />
-//                   Cancel
-//                 </Button>
-//               </div>
-//             )}
-//           </div>
-//         </CardHeader>
-//         <CardContent className="p-6 md:p-8 bg-white">
-//           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-//             {/* Non-editable fields */}
-//             <div className="space-y-6 border-r lg:border-r-2 border-gray-200 pr-4">
-//               <h3 className="text-lg font-semibold text-gray-700 mb-4 pb-2 border-b border-gray-200">Personal Information</h3>
-              
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-500">Full Name</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-gray-800">
-//                   <User className="h-5 w-5 text-blue-500" />
-//                   <span className="font-semibold text-lg">{patientData.name}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-500 border-gray-300 bg-gray-100 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-              
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-500">NIC Number</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-gray-800">
-//                   <span className="font-semibold text-lg">{patientData.nic}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-500 border-gray-300 bg-gray-100 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-              
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-500">Blood Group</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-gray-800">
-//                   <Heart className="h-5 w-5 text-red-500" />
-//                   <span className="font-semibold text-lg">{patientData.bloodGroup}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-500 border-gray-300 bg-gray-100 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-              
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-500">Sex</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-gray-800">
-//                   <span className="font-semibold text-lg">{patientData.sex}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-500 border-gray-300 bg-gray-100 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-//             </div>
-
-//             {/* Editable fields */}
-//             <div className="space-y-6 lg:pl-4">
-//               <h3 className="text-lg font-semibold text-gray-700 mb-4 pb-2 border-b border-gray-200">Contact & Health Details</h3>
-
-//               <div>
-//                 <Label htmlFor="weight" className="text-sm font-medium text-gray-500">
-//                   Weight (kg)
-//                 </Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="weight"
-//                     type="number"
-//                     value={editData.weight}
-//                     onChange={(e) => handleInputChange('weight', e.target.value)}
-//                     className="mt-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-//                   />
-//                 ) : (
-//                   <p className="font-medium text-lg text-gray-800 mt-2">{patientData.weight} kg</p>
-//                 )}
-//               </div>
-              
-//               <div>
-//                 <Label htmlFor="height" className="text-sm font-medium text-gray-500">
-//                   Height (cm)
-//                 </Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="height"
-//                     type="number"
-//                     value={editData.height}
-//                     onChange={(e) => handleInputChange('height', e.target.value)}
-//                     className="mt-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-//                   />
-//                 ) : (
-//                   <p className="font-medium text-lg text-gray-800 mt-2">{patientData.height} cm</p>
-//                 )}
-//               </div>
-              
-//               <div>
-//                 <Label htmlFor="address" className="text-sm font-medium text-gray-500">
-//                   Address
-//                 </Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="address"
-//                     value={editData.address}
-//                     onChange={(e) => handleInputChange('address', e.target.value)}
-//                     className="mt-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-gray-800">
-//                     <MapPin className="h-5 w-5 text-blue-500" />
-//                     <span className="font-medium text-lg">{patientData.address}</span>
-//                   </div>
-//                 )}
-//               </div>
-              
-//               <div>
-//                 <Label htmlFor="contactNo" className="text-sm font-medium text-gray-500">
-//                   Contact Number
-//                 </Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="contactNo"
-//                     value={editData.contactNo}
-//                     onChange={(e) => handleInputChange('contactNo', e.target.value)}
-//                     className="mt-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-gray-800">
-//                     <Phone className="h-5 w-5 text-blue-500" />
-//                     <span className="font-medium text-lg">{patientData.contactNo}</span>
-//                   </div>
-//                 )}
-//               </div>
-              
-//               <div>
-//                 <Label htmlFor="email" className="text-sm font-medium text-gray-500">
-//                   Email Address
-//                 </Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="email"
-//                     type="email"
-//                     value={editData.email}
-//                     onChange={(e) => handleInputChange('email', e.target.value)}
-//                     className="mt-2 p-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-gray-800">
-//                     <Mail className="h-5 w-5 text-blue-500" />
-//                     <span className="font-medium text-lg">{patientData.email}</span>
-//                   </div>
-//                 )}
-//               </div>
-//             </div>
-//           </div>
-//         </CardContent>
-//       </Card>
-//     </div>
-//   );
-// };
-
-// export default PatientProfile;
-
-
-
-
-// import { useState } from "react";
-// import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
-// import { Button } from "../../components/ui/button";
-// import { Input } from "../../components/ui/input";
-// import { Label } from "../../components/ui/label";
-// import { Badge } from "../../components/ui/badge";
-// import { Edit, Save, X, User, Heart, MapPin, Phone, Mail } from "lucide-react";
-// import { useToast } from "../../hooks/use-toast";
-
-
-// interface PatientData {
-//   name: string;
-//   nic: string;
-//   bloodGroup: string;
-//   sex: string;
-//   weight: string;
-//   height: string;
-//   address: string;
-//   contactNo: string;
-//   email: string;
-// }
-
-// const PatientProfile = () => {
-//   const { toast } = useToast();
-//   const [isEditing, setIsEditing] = useState(false);
-//   // Hardcoded patient data for demo/testing
-//   const [patientData, setPatientData] = useState<PatientData>({
-//     name: "John Doe",
-//     nic: "123456789V",
-//     bloodGroup: "O+",
-//     sex: "Male",
-//     weight: "70",
-//     height: "175",
-//     address: "123 Main Street, Colombo 01",
-//     contactNo: "+94 71 234 5678",
-//     email: "john.doe@email.com"
-//   });
-//   const [editData, setEditData] = useState<PatientData>(patientData);
-  
-
-//   const handleEdit = () => {
-//     setEditData(patientData);
-//     setIsEditing(true);
-//   };
-
-//   const handleSave = () => {
-//     setPatientData(editData);
-//     setIsEditing(false);
-//     toast({
-//       title: "Profile Updated",
-//       description: "Your profile has been successfully updated.",
-//     });
-//   };
-
-//   const handleCancel = () => {
-//     setEditData(patientData);
-//     setIsEditing(false);
-//   };
-
-//   const handleInputChange = (field: keyof PatientData, value: string) => {
-//     setEditData(prev => ({ ...prev, [field]: value }));
-//   };
-
-//   return (
-//     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-//       <Card className="w-full max-w-4xl mx-auto shadow-2xl rounded-2xl overflow-hidden bg-black/40 backdrop-blur-lg border border-white/20">
-//         <CardHeader className="bg-black/60 backdrop-blur-md text-white p-6 border-b border-white/10">
-//           <div className="flex items-center justify-between">
-//             <div className="flex items-center gap-4">
-//               <User className="h-8 w-8 text-blue-200" />
-//               <CardTitle className="text-3xl font-bold tracking-tight">Patient Profile</CardTitle>
-//             </div>
-//             {!isEditing ? (
-//               <Button
-//                 onClick={handleEdit}
-//                 className="bg-white/90 text-blue-700 hover:bg-white/70 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//               >
-//                 <Edit className="h-4 w-4 mr-2" />
-//                 Edit Profile
-//               </Button>
-//             ) : (
-//               <div className="flex gap-3">
-//                 <Button
-//                   onClick={handleSave}
-//                   className="bg-green-500 hover:bg-green-600 text-white focus:ring-2 focus:ring-green-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//                 >
-//                   <Save className="h-4 w-4 mr-2" />
-//                   Save
-//                 </Button>
-//                 <Button
-//                   onClick={handleCancel}
-//                   className="bg-red-500 hover:bg-red-600 text-white focus:ring-2 focus:ring-red-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-//                 >
-//                   <X className="h-4 w-4 mr-2" />
-//                   Cancel
-//                 </Button>
-//               </div>
-//             )}
-//           </div>
-//         </CardHeader>
-//         <CardContent className="p-6 md:p-8 bg-black/30 text-white">
-//           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-//             {/* Non-editable fields */}
-//             <div className="space-y-6 border-r lg:border-r-2 border-white/10 pr-4">
-//               <h3 className="text-lg font-semibold text-white mb-4 pb-2 border-b border-white/10">Personal Information</h3>
-
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-300">Full Name</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-white">
-//                   <User className="h-5 w-5 text-blue-400" />
-//                   <span className="font-semibold text-lg">{patientData.name}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-300">NIC Number</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-white">
-//                   <span className="font-semibold text-lg">{patientData.nic}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-300">Blood Group</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-white">
-//                   <Heart className="h-5 w-5 text-red-400" />
-//                   <span className="font-semibold text-lg">{patientData.bloodGroup}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-
-//               <div>
-//                 <Label className="text-sm font-medium text-gray-300">Sex</Label>
-//                 <div className="flex items-center gap-3 mt-1 text-white">
-//                   <span className="font-semibold text-lg">{patientData.sex}</span>
-//                   <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
-//                 </div>
-//               </div>
-//             </div>
-
-//             {/* Editable fields */}
-//             <div className="space-y-6 lg:pl-4">
-//               <h3 className="text-lg font-semibold text-white mb-4 pb-2 border-b border-white/10">Contact & Health Details</h3>
-
-//               <div>
-//                 <Label htmlFor="weight" className="text-sm font-medium text-gray-300">Weight (kg)</Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="weight"
-//                     type="number"
-//                     value={editData.weight}
-//                     onChange={(e) => handleInputChange('weight', e.target.value)}
-//                     className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-//                   />
-//                 ) : (
-//                   <p className="font-medium text-lg text-white mt-2">{patientData.weight} kg</p>
-//                 )}
-//               </div>
-
-//               <div>
-//                 <Label htmlFor="height" className="text-sm font-medium text-gray-300">Height (cm)</Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="height"
-//                     type="number"
-//                     value={editData.height}
-//                     onChange={(e) => handleInputChange('height', e.target.value)}
-//                     className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-//                   />
-//                 ) : (
-//                   <p className="font-medium text-lg text-white mt-2">{patientData.height} cm</p>
-//                 )}
-//               </div>
-
-//               <div>
-//                 <Label htmlFor="address" className="text-sm font-medium text-gray-300">Address</Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="address"
-//                     value={editData.address}
-//                     onChange={(e) => handleInputChange('address', e.target.value)}
-//                     className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-white">
-//                     <MapPin className="h-5 w-5 text-blue-400" />
-//                     <span className="font-medium text-lg">{patientData.address}</span>
-//                   </div>
-//                 )}
-//               </div>
-
-//               <div>
-//                 <Label htmlFor="contactNo" className="text-sm font-medium text-gray-300">Contact Number</Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="contactNo"
-//                     value={editData.contactNo}
-//                     onChange={(e) => handleInputChange('contactNo', e.target.value)}
-//                     className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-white">
-//                     <Phone className="h-5 w-5 text-blue-400" />
-//                     <span className="font-medium text-lg">{patientData.contactNo}</span>
-//                   </div>
-//                 )}
-//               </div>
-
-//               <div>
-//                 <Label htmlFor="email" className="text-sm font-medium text-gray-300">Email Address</Label>
-//                 {isEditing ? (
-//                   <Input
-//                     id="email"
-//                     type="email"
-//                     value={editData.email}
-//                     onChange={(e) => handleInputChange('email', e.target.value)}
-//                     className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-//                   />
-//                 ) : (
-//                   <div className="flex items-center gap-3 mt-2 text-white">
-//                     <Mail className="h-5 w-5 text-blue-400" />
-//                     <span className="font-medium text-lg">{patientData.email}</span>
-//                   </div>
-//                 )}
-//               </div>
-//             </div>
-//           </div>
-//         </CardContent>
-//       </Card>
-//     </div>
-//   );
-// };
-
-// export default PatientProfile;
-
-
-
-import { useState } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
-import { Edit, Save, X, User, Heart, MapPin, Phone, Mail, LogOut } from "lucide-react";
+import {
+  Edit,
+  Heart,
+  LogOut,
+  Mail,
+  MapPin,
+  Phone,
+  Save,
+  User,
+  X,
+} from "lucide-react";
 import { useToast } from "../../hooks/use-toast";
 
-interface PatientData {
-  name: string;
-  nic: string;
-  bloodGroup: string;
-  sex: string;
-  weight: string;
-  height: string;
-  address: string;
-  contactNo: string;
+interface PatientUser {
+  _id?: string;
+  fullname: string;
   email: string;
+  phone: string;
+  role?: string;
+  national_id?: string;
+  age?: string;
+  bloodgroup?: string;
+  address?: string;
+  sex?: string;
+  profileImage?: string;
 }
+
+interface EditDetailsModalProps {
+  open: boolean;
+  onClose: () => void;
+  user: PatientUser | null;
+  loading: boolean;
+  error: string;
+  onSave: (form: PatientUser) => Promise<void>;
+}
+
+function EditDetailsModal({
+  open,
+  onClose,
+  user,
+  loading,
+  error,
+  onSave,
+}: EditDetailsModalProps) {
+  const [form, setForm] = useState<PatientUser>({
+    fullname: "",
+    email: "",
+    phone: "",
+    national_id: "",
+    age: "",
+    bloodgroup: "",
+    address: "",
+    sex: "",
+  });
+  const [imagePreview, setImagePreview] = useState("");
+
+  useEffect(() => {
+    setForm({
+      fullname: user?.fullname || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+      national_id: user?.national_id === "undefined" ? "" : user?.national_id || "",
+      age: user?.age === "undefined" ? "" : user?.age || "",
+      bloodgroup: user?.bloodgroup === "undefined" ? "" : user?.bloodgroup || "",
+      address: user?.address === "undefined" ? "" : user?.address || "",
+      sex: user?.sex === "undefined" ? "" : user?.sex || "",
+      profileImage: user?.profileImage === "undefined" ? "" : user?.profileImage || "",
+    });
+    setImagePreview(user?.profileImage === "undefined" ? "" : user?.profileImage || "");
+  }, [user, open]);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await onSave(form);
+  };
+
+  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    if (file) {
+      const base64 = await fileToBase64(file);
+      setForm((prev) => ({ ...prev, profileImage: base64 }));
+      setImagePreview(base64);
+    } else {
+      setForm((prev) => ({ ...prev, profileImage: user?.profileImage || "" }));
+      setImagePreview(user?.profileImage || "");
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm">
+      <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-slate-950/95 p-6 shadow-2xl">
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold text-white">Edit Patient Details</h2>
+            <p className="mt-1 text-sm text-gray-400">Update your profile details and save changes.</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-gray-400 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <Label htmlFor="fullname" className="mb-2 block text-gray-200">Full Name</Label>
+              <Input
+                id="fullname"
+                name="fullname"
+                value={form.fullname}
+                onChange={handleChange}
+                required
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="email" className="mb-2 block text-gray-200">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                value={form.email}
+                onChange={handleChange}
+                required
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone" className="mb-2 block text-gray-200">Phone</Label>
+              <Input
+                id="phone"
+                name="phone"
+                value={form.phone}
+                onChange={handleChange}
+                required
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="national_id" className="mb-2 block text-gray-200">National ID</Label>
+              <Input
+                id="national_id"
+                name="national_id"
+                value={form.national_id || ""}
+                onChange={handleChange}
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="age" className="mb-2 block text-gray-200">Age</Label>
+              <Input
+                id="age"
+                name="age"
+                value={form.age || ""}
+                onChange={handleChange}
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="sex" className="mb-2 block text-gray-200">Sex</Label>
+              <Input
+                id="sex"
+                name="sex"
+                value={form.sex || ""}
+                onChange={handleChange}
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div>
+              <Label htmlFor="bloodgroup" className="mb-2 block text-gray-200">Blood Group</Label>
+              <Input
+                id="bloodgroup"
+                name="bloodgroup"
+                value={form.bloodgroup || ""}
+                onChange={handleChange}
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Label htmlFor="address" className="mb-2 block text-gray-200">Address</Label>
+              <Input
+                id="address"
+                name="address"
+                value={form.address || ""}
+                onChange={handleChange}
+                className="border-white/10 bg-white/5 text-white"
+              />
+            </div>
+            <div className="md:col-span-2">
+              <Label htmlFor="profileImage" className="mb-2 block text-gray-200">Profile Image</Label>
+              <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600">
+                  {imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="Profile preview"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <User className="h-7 w-7 text-white" />
+                  )}
+                </div>
+                <Input
+                  id="profileImage"
+                  name="profileImage"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="border-white/10 bg-white/5 text-white file:mr-4 file:rounded-md file:border-0 file:bg-cyan-600 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white"
+                />
+              </div>
+            </div>
+          </div>
+
+          {error ? (
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+              {error}
+            </div>
+          ) : null}
+
+          <div className="sticky bottom-0 flex justify-end gap-3 border-t border-white/10 bg-slate-950/95 pt-4">
+            <Button
+              type="button"
+              onClick={onClose}
+              variant="outline"
+              className="border-white/15 bg-transparent text-white hover:bg-white/10"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={loading}
+              className="min-w-[140px] bg-green-600 text-white hover:bg-green-700"
+            >
+              {loading ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const displayValue = (value?: string) => {
+  if (!value || value === "undefined") {
+    return "N/A";
+  }
+  return value;
+};
+
+const fileToBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage || profileImage === "undefined") {
+    return "";
+  }
+  if (profileImage.startsWith("data:image") || profileImage.startsWith("http")) {
+    return profileImage;
+  }
+  return profileImage;
+};
 
 const PatientProfile = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const [isEditing, setIsEditing] = useState(false);
-  // Hardcoded patient data for demo/testing
-  const [patientData, setPatientData] = useState<PatientData>({
-    name: "John Doe",
-    nic: "123456789V",
-    bloodGroup: "O+",
-    sex: "Male",
-    weight: "70",
-    height: "175",
-    address: "123 Main Street, Colombo 01",
-    contactNo: "+94 71 234 5678",
-    email: "john.doe@email.com"
-  });
-  const [editData, setEditData] = useState<PatientData>(patientData);
+  const [patient, setPatient] = useState<PatientUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState("");
 
-  const handleEdit = () => {
-    setEditData(patientData);
-    setIsEditing(true);
+  const fetchPatientInfo = async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const token = localStorage.getItem("accessToken");
+
+      if (!token) {
+        setError("No access token found. Please login again.");
+        return;
+      }
+
+      const res = await fetch("http://localhost:3000/patient/getinformation", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.user) {
+        setPatient(data.user);
+      } else {
+        setError(data.message || "Failed to load patient profile");
+      }
+    } catch (fetchError) {
+      console.error("Failed to fetch patient profile:", fetchError);
+      setError("Error fetching patient profile");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSave = () => {
-    setPatientData(editData);
-    setIsEditing(false);
-    toast({
-      title: "Profile Updated",
-      description: "Your profile has been successfully updated.",
-    });
-  };
-
-  const handleCancel = () => {
-    setEditData(patientData);
-    setIsEditing(false);
-  };
+  useEffect(() => {
+    fetchPatientInfo();
+  }, []);
 
   const handleLogout = () => {
     localStorage.clear();
-    navigate('/');
+    navigate("/");
   };
 
-  const handleInputChange = (field: keyof PatientData, value: string) => {
-    setEditData(prev => ({ ...prev, [field]: value }));
+  const handleSave = async (form: PatientUser) => {
+    setEditLoading(true);
+    setEditError("");
+
+    try {
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch("http://localhost:3000/patient/updatepatientprofile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(form),
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        setEditOpen(false);
+        setPatient(data.user);
+        await fetchPatientInfo();
+        toast({
+          title: "Profile Updated",
+          description: "Your profile has been updated successfully.",
+        });
+      } else {
+        setEditError(data.message || "Failed to update patient profile");
+      }
+    } catch (saveError) {
+      console.error("Failed to update patient profile:", saveError);
+      setEditError("Error updating patient profile");
+    } finally {
+      setEditLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-      <Card className="w-full max-w-4xl mx-auto shadow-2xl rounded-2xl overflow-hidden bg-black/40 backdrop-blur-lg border border-white/20">
-        <CardHeader className="bg-black/60 backdrop-blur-md text-white p-6 border-b border-white/10">
-          <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 p-4 sm:p-6 lg:p-8">
+      <Card className="mx-auto w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-black/40 shadow-2xl backdrop-blur-lg">
+        <CardHeader className="border-b border-white/10 bg-black/50 p-6 text-white">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
-              <User className="h-8 w-8 text-blue-200" />
-              <CardTitle className="text-3xl font-bold tracking-tight">Patient Profile</CardTitle>
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 shadow-lg">
+                <User className="h-8 w-8 text-white" />
+              </div>
+              <div>
+                <CardTitle className="text-3xl font-bold tracking-tight">Patient Dashboard</CardTitle>
+                <p className="mt-1 text-sm text-gray-400">View and edit your personal healthcare profile.</p>
+              </div>
             </div>
-            <div className="flex gap-3">
-              {!isEditing ? (
-                <Button
-                  onClick={handleEdit}
-                  className="bg-white/90 text-blue-700 hover:bg-white/70 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-                >
-                  <Edit className="h-4 w-4 mr-2" />
-                  Edit Profile
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    onClick={handleSave}
-                    className="bg-green-500 hover:bg-green-600 text-white focus:ring-2 focus:ring-green-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-                  >
-                    <Save className="h-4 w-4 mr-2" />
-                    Save
-                  </Button>
-                  <Button
-                    onClick={handleCancel}
-                    className="bg-red-500 hover:bg-red-600 text-white focus:ring-2 focus:ring-red-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
-                  >
-                    <X className="h-4 w-4 mr-2" />
-                    Cancel
-                  </Button>
-                </>
-              )}
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                onClick={() => {
+                  setEditError("");
+                  setEditOpen(true);
+                }}
+                className="bg-green-600 text-white hover:bg-green-700"
+                disabled={!patient || loading}
+              >
+                <Edit className="mr-2 h-4 w-4" />
+                Edit Details
+              </Button>
               <Button
                 onClick={handleLogout}
-                className="bg-gray-500 hover:bg-gray-600 text-white focus:ring-2 focus:ring-gray-400 focus:ring-offset-2 transition-all duration-200 ease-in-out px-4 py-2 rounded-lg text-sm font-semibold shadow-md"
+                className="bg-gray-600 text-white hover:bg-gray-700"
               >
-                <LogOut className="h-4 w-4 mr-2" />
+                <LogOut className="mr-2 h-4 w-4" />
                 Logout
               </Button>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-6 md:p-8 bg-black/30 text-white">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Non-editable fields */}
-            <div className="space-y-6 border-r lg:border-r-2 border-white/10 pr-4">
-              <h3 className="text-lg font-semibold text-white mb-4 pb-2 border-b border-white/10">Personal Information</h3>
 
-              <div>
-                <Label className="text-sm font-medium text-gray-300">Full Name</Label>
-                <div className="flex items-center gap-3 mt-1 text-white">
-                  <User className="h-5 w-5 text-blue-400" />
-                  <span className="font-semibold text-lg">{patientData.name}</span>
-                  <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
+        <CardContent className="p-6 md:p-8 text-white">
+          {loading ? (
+            <div className="flex h-64 items-center justify-center">
+              <div className="h-14 w-14 animate-spin rounded-full border-b-2 border-t-2 border-cyan-400"></div>
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center text-red-200">
+              {error}
+            </div>
+          ) : patient ? (
+            <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+              <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-cyan-500 via-blue-500 to-indigo-600 shadow-xl">
+                    {getProfileImageUrl(patient.profileImage) ? (
+                      <img
+                        src={getProfileImageUrl(patient.profileImage)}
+                        alt={patient.fullname}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-12 w-12 text-white" />
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold">{patient.fullname}</h2>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Badge className="border-0 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/20">
+                        {displayValue(patient.role)}
+                      </Badge>
+                      <Badge className="border-0 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/20">
+                        Active
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-sm text-gray-400">National ID</p>
+                    <p className="mt-1 text-lg font-semibold">{displayValue(patient.national_id)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-sm text-gray-400">Age</p>
+                    <p className="mt-1 text-lg font-semibold">{displayValue(patient.age)}</p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-sm text-gray-400">Blood Group</p>
+                    <p className="mt-1 flex items-center gap-2 text-lg font-semibold">
+                      <Heart className="h-4 w-4 text-red-400" />
+                      {displayValue(patient.bloodgroup)}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
+                    <p className="text-sm text-gray-400">Sex</p>
+                    <p className="mt-1 text-lg font-semibold">{displayValue(patient.sex)}</p>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <Label className="text-sm font-medium text-gray-300">NIC Number</Label>
-                <div className="flex items-center gap-3 mt-1 text-white">
-                  <span className="font-semibold text-lg">{patientData.nic}</span>
-                  <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
-                </div>
-              </div>
+              <div className="space-y-4 rounded-3xl border border-white/10 bg-white/5 p-6">
+                <h3 className="text-xl font-semibold">Contact Details</h3>
 
-              <div>
-                <Label className="text-sm font-medium text-gray-300">Blood Group</Label>
-                <div className="flex items-center gap-3 mt-1 text-white">
-                  <Heart className="h-5 w-5 text-red-400" />
-                  <span className="font-semibold text-lg">{patientData.bloodGroup}</span>
-                  <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
+                <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <Mail className="mt-1 h-5 w-5 text-cyan-300" />
+                  <div>
+                    <p className="text-sm text-gray-400">Email</p>
+                    <p className="font-medium">{displayValue(patient.email)}</p>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <Label className="text-sm font-medium text-gray-300">Sex</Label>
-                <div className="flex items-center gap-3 mt-1 text-white">
-                  <span className="font-semibold text-lg">{patientData.sex}</span>
-                  <Badge variant="outline" className="text-xs text-gray-300 border-white/20 bg-black/20 px-2 py-1 rounded-full">Read-only</Badge>
+                <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <Phone className="mt-1 h-5 w-5 text-cyan-300" />
+                  <div>
+                    <p className="text-sm text-gray-400">Phone</p>
+                    <p className="font-medium">{displayValue(patient.phone)}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <MapPin className="mt-1 h-5 w-5 text-cyan-300" />
+                  <div>
+                    <p className="text-sm text-gray-400">Address</p>
+                    <p className="font-medium">{displayValue(patient.address)}</p>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-dashed border-cyan-500/30 bg-cyan-500/5 p-4 text-sm text-cyan-100">
+                  Keep these details up to date so doctors can identify you correctly and contact you when needed.
                 </div>
               </div>
             </div>
-
-            {/* Editable fields */}
-            <div className="space-y-6 lg:pl-4">
-              <h3 className="text-lg font-semibold text-white mb-4 pb-2 border-b border-white/10">Contact & Health Details</h3>
-
-              <div>
-                <Label htmlFor="weight" className="text-sm font-medium text-gray-300">Weight (kg)</Label>
-                {isEditing ? (
-                  <Input
-                    id="weight"
-                    type="number"
-                    value={editData.weight}
-                    onChange={(e) => handleInputChange('weight', e.target.value)}
-                    className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-                  />
-                ) : (
-                  <p className="font-medium text-lg text-white mt-2">{patientData.weight} kg</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="height" className="text-sm font-medium text-gray-300">Height (cm)</Label>
-                {isEditing ? (
-                  <Input
-                    id="height"
-                    type="number"
-                    value={editData.height}
-                    onChange={(e) => handleInputChange('height', e.target.value)}
-                    className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-                  />
-                ) : (
-                  <p className="font-medium text-lg text-white mt-2">{patientData.height} cm</p>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="address" className="text-sm font-medium text-gray-300">Address</Label>
-                {isEditing ? (
-                  <Input
-                    id="address"
-                    value={editData.address}
-                    onChange={(e) => handleInputChange('address', e.target.value)}
-                    className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-                  />
-                ) : (
-                  <div className="flex items-center gap-3 mt-2 text-white">
-                    <MapPin className="h-5 w-5 text-blue-400" />
-                    <span className="font-medium text-lg">{patientData.address}</span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="contactNo" className="text-sm font-medium text-gray-300">Contact Number</Label>
-                {isEditing ? (
-                  <Input
-                    id="contactNo"
-                    value={editData.contactNo}
-                    onChange={(e) => handleInputChange('contactNo', e.target.value)}
-                    className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-                  />
-                ) : (
-                  <div className="flex items-center gap-3 mt-2 text-white">
-                    <Phone className="h-5 w-5 text-blue-400" />
-                    <span className="font-medium text-lg">{patientData.contactNo}</span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <Label htmlFor="email" className="text-sm font-medium text-gray-300">Email Address</Label>
-                {isEditing ? (
-                  <Input
-                    id="email"
-                    type="email"
-                    value={editData.email}
-                    onChange={(e) => handleInputChange('email', e.target.value)}
-                    className="mt-2 p-2 border border-white/20 rounded-md focus:ring-blue-500 focus:border-blue-500 shadow-sm bg-black/20 text-white"
-                  />
-                ) : (
-                  <div className="flex items-center gap-3 mt-2 text-white">
-                    <Mail className="h-5 w-5 text-blue-400" />
-                    <span className="font-medium text-lg">{patientData.email}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          ) : null}
         </CardContent>
       </Card>
+
+      <EditDetailsModal
+        open={editOpen}
+        onClose={() => {
+          setEditOpen(false);
+          setEditError("");
+        }}
+        user={patient}
+        loading={editLoading}
+        error={editError}
+        onSave={handleSave}
+      />
     </div>
   );
 };

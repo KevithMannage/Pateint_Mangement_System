@@ -25,6 +25,6 @@ router.post('/login', loginUser);
 router.get('/getinformation', authenticateToken,getinformation);
 router.get('/alldoctors', getDoctors);
 router.post('/addmedicalrecord',  addMedicalRecord);
-router.post('/updatepatientprofile', updatepatientprofile);
+router.post('/updatepatientprofile', authenticateToken, updatepatientprofile);
 
 export default router;

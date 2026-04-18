@@ -400,7 +400,9 @@ export const loginUser = async (req, res) => {
       bloodgroup: user.bloodgroup,
       address: user.address,
       national_id: user.national_id,
-      age: user.age
+      age: user.age,
+      sex: user.sex,
+      profileImage: user.profileImage,
     };
     const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
     const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
@@ -588,17 +590,32 @@ export const updateinformation = async (req, res) => {
 export const getinformation = async (req, res) => {
   try {
     console.log(req.user);
-    const user = req.user;
+    const authUser = req.user;
 
-    if (!user || !user.userId) {
+    if (!authUser || !authUser.userId) {
       return res.status(400).json({ message: "Invalid user data" });
     }
 
+    const user = await User.findById(authUser.userId)
+      .select("-password -resetPasswordToken -resetPasswordExpires -__v")
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
     // Find medical records for this patient
-    const records = await Medical.find({ patient_id: user.userId }).lean();
+    const records = await Medical.find({ patient_id: authUser.userId }).lean();
 
-    const Healthcare=await Doctor.find({ patient_id: records.doctor_id }).select("-password -_id").lean();
+    const doctorIds = [...new Set(
+      records
+        .map((record) => record.doctor_id)
+        .filter(Boolean)
+        .map((id) => String(id))
+    )];
+    const Healthcare = doctorIds.length > 0
+      ? await Doctor.find({ _id: { $in: doctorIds } }).select("-password -resetPasswordToken -resetPasswordExpires -__v").lean()
+      : [];
     console.log(Healthcare);
     console.log("Fetched Records:", records);
 
@@ -606,6 +623,7 @@ export const getinformation = async (req, res) => {
     // Return user profile, parameter details, and medical records
     res.json({
       message: "User profilemedical records",
+      user,
       records, 
       Healthcare,
     });
@@ -641,7 +659,9 @@ export const refreshToken = (req, res) => {
       bloodgroup: user.bloodgroup,
       address: user.address,
       national_id: user.national_id,
-      age: user.age
+      age: user.age,
+      sex: user.sex,
+      profileImage: user.profileImage,
     };
 
     const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '150m' });
@@ -697,7 +717,7 @@ export const addMedicalRecord = async (req, res) => {
 
 
 export const updatepatientprofile = async (req, res) => {
-  const { fullname, email, phone, national_id, age, bloodgroup, address } = req.body;
+  const { fullname, email, phone, national_id, age, bloodgroup, address, sex, profileImage } = req.body;
 
   try {
     console.log(req.user);
@@ -715,11 +735,21 @@ export const updatepatientprofile = async (req, res) => {
     user.age = age;
     user.bloodgroup = bloodgroup;
     user.address = address;
+    user.sex = sex;
+    if (profileImage !== undefined) user.profileImage = profileImage || "undefined";
 
     // Save the updated user
     await user.save();
 
-    res.status(200).json({ message: 'User profile updated successfully', status: 'ok' });
+    const updatedUser = await User.findById(req.user.userId)
+      .select("-password -resetPasswordToken -resetPasswordExpires -__v");
+
+    res.status(200).json({
+      message: 'User profile updated successfully',
+      status: 'ok',
+      success: true,
+      user: updatedUser,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Error updating user profile' });

@@ -13,6 +13,7 @@ const patientSchema = new mongoose.Schema({
   age: { type: String, default: "undefined" },
   bloodgroup: { type: String, default: "undefined" },
   address: { type: String, default: "undefined" },
+  profileImage: { type: String, default: "undefined" },
   blockchainAddress: {type: String},
   sex:{type:String},
   coonected_doctors:{type: Array, default: []},

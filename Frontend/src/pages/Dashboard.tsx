@@ -535,6 +535,7 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
     specialization: user?.specialization || '',
     description: user?.description || '',
   });
+  const [imagePreview, setImagePreview] = useState('');
 
   useEffect(() => {
     setForm({
@@ -547,10 +548,23 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
       specialization: user?.specialization || '',
       description: user?.description || '',
     });
+    setImagePreview(user?.profileImage || '');
   }, [user, open]);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0] || null;
+    if (file) {
+      const base64 = await fileToBase64(file);
+      setForm((prev) => ({ ...prev, profileImage: base64 }));
+      setImagePreview(base64);
+    } else {
+      setForm((prev) => ({ ...prev, profileImage: user?.profileImage || '' }));
+      setImagePreview(user?.profileImage || '');
+    }
   };
 
   const handleSubmit = (e) => {
@@ -561,7 +575,7 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg relative">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto relative">
         <button onClick={onClose} className="absolute top-3 right-3 text-gray-400 hover:text-red-500 text-2xl font-bold">×</button>
         <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Edit Details</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -598,9 +612,32 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
               <label className="block text-gray-700 dark:text-gray-200 mb-1">Description</label>
               <textarea name="description" value={form.description} onChange={handleChange} className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white" rows={2} />
             </div>
+            <div className="md:col-span-2">
+              <label className="block text-gray-700 dark:text-gray-200 mb-1">Profile Image</label>
+              <div className="flex items-center gap-4 rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center">
+                  {imagePreview ? (
+                    <img
+                      src={imagePreview}
+                      alt="Profile preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <FaUserMd className="text-2xl text-white" />
+                  )}
+                </div>
+                <input
+                  name="profileImage"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="w-full text-sm text-gray-700 dark:text-gray-200 file:mr-4 file:rounded-lg file:border-0 file:bg-green-600 file:px-4 file:py-2 file:text-white"
+                />
+              </div>
+            </div>
           </div>
-          <div className="flex justify-end mt-4">
-            <button type="submit" disabled={loading} className="px-6 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-green-400 disabled:opacity-60">
+          <div className="sticky bottom-0 flex justify-end mt-4 border-t border-gray-200 bg-white pt-4 dark:border-gray-700 dark:bg-gray-900">
+            <button type="submit" disabled={loading} className="min-w-[140px] px-6 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-green-400 disabled:opacity-60">
               {loading ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
@@ -630,9 +667,28 @@ interface DoctorUser {
   degree?: string;
   specialization?: string;
   description?: string;
+  profileImage?: string;
   iat?: number;
   exp?: number;
 }
+
+const fileToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage || profileImage === 'undefined') {
+    return '';
+  }
+  if (profileImage.startsWith('data:image') || profileImage.startsWith('http')) {
+    return profileImage;
+  }
+  return profileImage;
+};
 
 function Dashboard() {
   const location = useLocation();
@@ -855,8 +911,16 @@ function Dashboard() {
                 <div className="grid lg:grid-cols-3 gap-8 items-start">
                   <div className="flex flex-col items-center lg:items-start space-y-4">
                     <div className="relative">
-                      <div className="w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center border-4 border-white/20 shadow-2xl group-hover:scale-105 transition-transform duration-300">
-                        <FaUserMd className="text-6xl text-white" />
+                      <div className="w-32 h-32 rounded-3xl bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center border-4 border-white/20 shadow-2xl group-hover:scale-105 transition-transform duration-300 overflow-hidden">
+                        {getProfileImageUrl(user.profileImage) ? (
+                          <img
+                            src={getProfileImageUrl(user.profileImage)}
+                            alt={user.fullname}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <FaUserMd className="text-6xl text-white" />
+                        )}
                       </div>
                       <div className="absolute -bottom-3 -right-3 flex space-x-1">
                         <div className="w-8 h-8 bg-green-500 rounded-full border-4 border-white/20 flex items-center justify-center shadow-lg">

@@ -424,6 +424,7 @@ export const loginUser = async (req, res) => {
       degree: user.degree,
       specialization: user.specialization,
       description: user.description,
+      profileImage: user.profileImage,
     };
     const accessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
     const refreshToken = jwt.sign(payload, JWT_REFRESH_SECRET, { expiresIn: '7d' });
@@ -563,7 +564,7 @@ export const loginUser = async (req, res) => {
 
 
 export const updateinformation = async (req, res) => {
-  const { fullname, email, phone, national_id, hospital, degree, specialization, description } = req.body;
+  const { fullname, email, phone, national_id, hospital, degree, specialization, description, profileImage } = req.body;
 
   // Validate required fields
   if (!fullname || !email || !phone || !national_id || !hospital) {
@@ -571,8 +572,8 @@ export const updateinformation = async (req, res) => {
   }
 
   try {
-    // Find the user by email
-    const user = await User.findOne({ email });
+    // Find the user by ID from the authenticated token
+    const user = await User.findById(req.user?.userId);
     console.log(user);
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
@@ -588,12 +589,13 @@ export const updateinformation = async (req, res) => {
     if (degree !== undefined) user.degree = degree;
     if (specialization !== undefined) user.specialization = specialization;
     if (description !== undefined) user.description = description;
+    if (profileImage !== undefined) user.profileImage = profileImage || "undefined";
 
     // Save the updated user
     await user.save();
 
     // Fetch the latest user from DB (to ensure all fields are up to date)
-    const updatedUser = await User.findOne({ email });
+    const updatedUser = await User.findById(req.user?.userId).select("-password -resetPasswordToken -resetPasswordExpires -__v");
 
     res.status(200).json({
       message: 'User information updated successfully',
@@ -609,13 +611,24 @@ export const updateinformation = async (req, res) => {
 
 
 export const getinformation = async (req, res) => {
-  // Middleware should have already authenticated the user
-  console.log(req.user);
-  const user = req.user; // this contains { id, email, role, ... }
-  res.json({
-    message: 'User profile',
-    user,
-  });
+  try {
+    console.log(req.user);
+    const user = await User.findById(req.user?.userId)
+      .select("-password -resetPasswordToken -resetPasswordExpires -__v")
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({
+      message: 'User profile',
+      user,
+    });
+  } catch (error) {
+    console.error('Error fetching doctor profile:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
 };
 
 
@@ -646,6 +659,7 @@ export const refreshToken = (req, res) => {
       degree: user.degree,
       specialization: user.specialization,
       description: user.description,
+      profileImage: user.profileImage,
     };
 
     const newAccessToken = jwt.sign(payload, JWT_SECRET, { expiresIn: '150m' });
