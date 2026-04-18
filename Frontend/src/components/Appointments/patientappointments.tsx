@@ -39,14 +39,18 @@ type UiDoctor = {
 };
 
 type Appointment = {
+  _id?: string;
   id?: string;
   appointmentId?: string;
+  patientId?: string;
+  doctorId?: string;
   doctor?: string;
   specialty?: string;
   type?: string;
   date?: string;
   time?: string;
   status?: string;
+  description?: string;
 };
 
 const DEFAULT_DOCTOR_IMAGE_URL =
@@ -146,7 +150,12 @@ const DEFAULT_DOCTOR_IMAGE_URL =
   const fetchAppointments = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_BASE_URL}/appointments`, {
+      const patientId = localStorage.getItem('userId');
+      const url = patientId
+        ? `${API_BASE_URL}/appointments?patientId=${encodeURIComponent(patientId)}`
+        : `${API_BASE_URL}/appointments`;
+
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -176,17 +185,68 @@ const DEFAULT_DOCTOR_IMAGE_URL =
     return matchesSearch && matchesSpecialty;
   });
 
+  const getDoctorForAppointment = (appointment: Appointment) => {
+    if (!appointment.doctorId) return null;
+    return doctors.find((doctor) => doctor.id === appointment.doctorId) || null;
+  };
+
+  const formatAppointmentDate = (dateValue?: string) => {
+    if (!dateValue) return 'No date available';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) {
+      return dateValue;
+    }
+
+    return parsed.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  };
+
+  const formatAppointmentTime = (dateValue?: string) => {
+    if (!dateValue) return 'No time available';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) {
+      return 'No time available';
+    }
+
+    return parsed.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  };
+
+  const getStatusBadgeClass = (status?: string) => {
+    switch ((status || '').toUpperCase()) {
+      case 'CONFIRMED':
+        return 'bg-emerald-900/40 text-emerald-300';
+      case 'PENDING':
+        return 'bg-yellow-900/40 text-yellow-300';
+      case 'COMPLETED':
+        return 'bg-blue-900/40 text-blue-300';
+      case 'CANCELLED':
+        return 'bg-red-900/40 text-red-300';
+      default:
+        return 'bg-slate-800/60 text-slate-300';
+    }
+  };
+
   const handleBookAppointment = async () => {
     if (!selectedDoctor || !selectedDate || !selectedTime || !appointmentFile) {
       setError('Please fill all required fields and select a document');
       return;
     }
 
+    const patientId = localStorage.getItem('userId');
+    const appointmentDateTime = new Date(`${selectedDate}T${selectedTime}:00`);
+
     const formData = new FormData();
-    formData.append('patientId', localStorage.getItem('patientId') || 'PATIENT-001');
+    formData.append('patientId', patientId || 'PATIENT-001');
     formData.append('doctorId', selectedDoctor.id);
     formData.append('hospitalId', 'HOSPITAL-001');
-    formData.append('date', selectedDate);
+    formData.append('date', appointmentDateTime.toISOString());
     formData.append('description', appointmentDescription);
     formData.append('document', appointmentFile);
 
@@ -576,37 +636,51 @@ const DEFAULT_DOCTOR_IMAGE_URL =
               <div className="space-y-4">
                 {myAppointments.map(appointment => (
                   <div
-                    key={appointment.id || appointment.appointmentId}
+                    key={appointment._id || appointment.id || appointment.appointmentId}
                     className="border border-cyan-900/30 bg-black/30 rounded-lg p-4 hover:shadow-md transition-shadow"
                   >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center flex-1">
-                        <div className="bg-cyan-900/40 p-3 rounded-full mr-4">
-                          <User className="h-6 w-6 text-cyan-400" />
+                    {(() => {
+                      const doctor = getDoctorForAppointment(appointment);
+                      const doctorName = doctor?.name || appointment.doctor || 'Doctor';
+                      const doctorSpecialty = doctor?.specialty || appointment.specialty || 'General';
+                      const description = appointment.description || 'No description provided';
+
+                      return (
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start flex-1">
+                        <div className="mr-4 flex-shrink-0">
+                          {doctor?.image ? (
+                            <img
+                              src={doctor.image}
+                              alt={doctorName}
+                              className="w-14 h-14 rounded-full object-cover border border-cyan-700/40"
+                            />
+                          ) : (
+                            <div className="bg-cyan-900/40 p-3 rounded-full">
+                              <User className="h-6 w-6 text-cyan-400" />
+                            </div>
+                          )}
                         </div>
                         <div>
-                          <h4 className="font-semibold text-white">{appointment.doctor}</h4>
-                          <p className="text-white text-sm">{appointment.specialty}</p>
+                          <h4 className="font-semibold text-white">{doctorName}</h4>
+                          <p className="text-white text-sm">{doctorSpecialty}</p>
                           {appointment.type && <p className="text-white text-sm">{appointment.type}</p>}
+                          <p className="text-cyan-100 text-sm mt-2">
+                            <span className="text-cyan-300 font-medium">Description:</span> {description}
+                          </p>
                         </div>
                       </div>
-                      <div className="text-right mr-4">
+                      <div className="text-right min-w-[180px]">
                         <div className="flex items-center text-white mb-1">
                           <Calendar className="h-4 w-4 mr-1" />
-                          <span className="text-sm">{appointment.date}</span>
+                          <span className="text-sm">{formatAppointmentDate(appointment.date)}</span>
                         </div>
                         <div className="flex items-center text-white mb-2">
                           <Clock className="h-4 w-4 mr-1" />
-                          <span className="text-sm">{appointment.time}</span>
+                          <span className="text-sm">{appointment.time || formatAppointmentTime(appointment.date)}</span>
                         </div>
                         <span
-                          className={`px-3 py-1 rounded-full text-xs font-medium ${
-                            appointment.status === 'confirmed' || appointment.status === 'CONFIRMED'
-                              ? 'bg-emerald-900/40 text-emerald-300'
-                              : appointment.status === 'PENDING' || appointment.status === 'pending'
-                              ? 'bg-yellow-900/40 text-yellow-300'
-                              : 'bg-blue-900/40 text-blue-300'
-                          }`}
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadgeClass(appointment.status)}`}
                         >
                           {appointment.status}
                         </span>
@@ -638,6 +712,8 @@ const DEFAULT_DOCTOR_IMAGE_URL =
                         )}
                       </div>
                     </div>
+                      );
+                    })()}
                   </div>
                 ))}
               </div>
