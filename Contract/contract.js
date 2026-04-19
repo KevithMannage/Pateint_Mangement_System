@@ -180,7 +180,7 @@ class HospitalContract extends Contract {
         const existing = await ctx.stub.getState(recordId);
         if (existing && existing.length > 0) throw new Error(`Record ${recordId} already exists`);
 
-        const allowedRoles = ['PATIENT', 'DOCTOR', 'LAB', 'HOSPITAL'];
+        const allowedRoles = ['PATIENT', 'DOCTOR', 'NURSE', 'LAB', 'HOSPITAL'];
         if (!allowedRoles.includes(uploadedByRole)) {
             throw new Error(`Invalid role. Must be one of: ${allowedRoles.join(', ')}`);
         }
@@ -512,7 +512,7 @@ class HospitalContract extends Contract {
         return JSON.stringify({ verified: entry.recordHash === expectedHash, onChainHash: entry.recordHash, expectedHash });
     }
 
-    async upsertPatientAnalytics(ctx, patientId, staffId, appointmentId, weight, height, bloodSugar, cholesterolLevel, pressureLevel, notes) {
+    async upsertPatientAnalytics(ctx, patientId, staffId, appointmentId, weight, height, bloodSugar, cholesterolLevel, pressureLevel, notes, staffRole) {
         if (!patientId) throw new Error('patientId is required');
         if (!staffId) throw new Error('staffId is required');
 
@@ -521,6 +521,7 @@ class HospitalContract extends Contract {
         const txTimestamp = ctx.stub.getTxTimestamp();
         const updatedAt = new Date(txTimestamp.seconds.low * 1000).toISOString();
         const updaterMSP = ctx.clientIdentity.getMSPID();
+        const normalizedRole = (staffRole || 'STAFF').toUpperCase();
 
         let record = {
             patientId,
@@ -534,6 +535,7 @@ class HospitalContract extends Contract {
             createdAt: updatedAt,
             updatedAt,
             updatedBy: staffId,
+            updatedByRole: normalizedRole,
             updatedByMSP: updaterMSP,
             txId: ctx.stub.getTxID(),
         };
@@ -552,13 +554,14 @@ class HospitalContract extends Contract {
                 notes: notes || previous.notes || '',
                 updatedAt,
                 updatedBy: staffId,
+                updatedByRole: normalizedRole,
                 updatedByMSP: updaterMSP,
                 txId: ctx.stub.getTxID(),
             };
         }
 
         await ctx.stub.putState(key, Buffer.from(JSON.stringify(record)));
-        await this._writeLog(ctx, patientId, key, staffId, 'DOCTOR', 'PATIENT_ANALYTICS_UPDATED', `Updated patient analytics${appointmentId ? ` for appointment ${appointmentId}` : ''}`);
+        await this._writeLog(ctx, patientId, key, staffId, normalizedRole, 'PATIENT_ANALYTICS_UPDATED', `Updated patient analytics${appointmentId ? ` for appointment ${appointmentId}` : ''}`);
         ctx.stub.setEvent('PatientAnalyticsUpdated', Buffer.from(JSON.stringify({ patientId, appointmentId: appointmentId || '' })));
         return JSON.stringify(record);
     }

@@ -7,6 +7,9 @@ import {
   updateinformation,
   getinformation,
   refreshToken,
+  searchPatient,
+  getinformationpatient,
+  upsertPatientAnalyticsForPatient,
 } from '../Controller/nursecontroller.js';
 import { authenticateToken, requireNurse } from '../Middleware/usermiddleware.js';
 
@@ -19,5 +22,8 @@ router.post('/updateinformation', authenticateToken, requireNurse, updateinforma
 router.get('/getinformation', authenticateToken, requireNurse, getinformation);
 router.post('/refresh', refreshToken);
 router.post('/login', loginUser);
+router.get('/searchpatient', authenticateToken, requireNurse, searchPatient);
+router.get('/getinformationpatient', authenticateToken, requireNurse, getinformationpatient);
+router.post('/patient-analytics', upsertPatientAnalyticsForPatient);
 
 export default router;

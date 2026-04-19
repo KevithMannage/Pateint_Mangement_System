@@ -3,12 +3,21 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import User from '../Models/Nurse.js';
+import Patient from '../Models/Patient.js';
+import Parameters from '../Models/parameterss.js';
+import MedicalRecord from '../Models/MedicalRecord.js';
+import { submitTx, getOrgConfig } from '../services/fabricService.js';
 
 dotenv.config();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_REFRESH_SECRET = process.env.REFRESH_TOKEN_SECRET;
 let refreshTokens = [];
+
+const resolveOrg = (req) => {
+  const msp = req.headers['x-msp-id'] || 'Org1MSP';
+  return { orgConfig: getOrgConfig(msp), mspId: msp };
+};
 
 export const signupUser = async (req, res) => {
   const {
@@ -305,4 +314,124 @@ export const refreshToken = (req, res) => {
       accessToken: newAccessToken,
     });
   });
+};
+
+export const searchPatient = async (req, res) => {
+  try {
+    const { id } = req.query;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Search value is required.' });
+    }
+
+    const patients = await Patient.find({
+      $or: [
+        { national_id: { $regex: id, $options: 'i' } },
+        { fullname: { $regex: id, $options: 'i' } },
+      ],
+    }).select('-password -resetPasswordToken -resetPasswordExpires -__v');
+
+    return res.status(200).json(patients);
+  } catch (error) {
+    console.error('Error searching patient:', error);
+    res.status(500).json({ error: 'Internal server error.' });
+  }
+};
+
+export const getinformationpatient = async (req, res) => {
+  try {
+    const { id } = req.query;
+
+    if (!id) {
+      return res.status(400).json({ message: 'Patient ID is required' });
+    }
+
+    const patient = await Patient.findOne({ national_id: id })
+      .select('-password -resetPasswordToken -resetPasswordExpires -__v')
+      .lean();
+
+    if (!patient) {
+      return res.status(404).json({ message: 'No patient found.' });
+    }
+
+    const parameterHistory = await Parameters.find({ patient_id: String(patient._id) })
+      .sort({ createdAt: 1, date: 1, _id: 1 })
+      .lean();
+    const parameters = parameterHistory.length > 0 ? parameterHistory[parameterHistory.length - 1] : null;
+    const reports = await MedicalRecord.find({ patientId: String(patient._id) })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.json({
+      message: 'Patient profile with parameter details and reports',
+      patient,
+      parameters,
+      parameterHistory,
+      reports,
+    });
+  } catch (error) {
+    console.error('Error fetching patient information:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+export const upsertPatientAnalyticsForPatient = async (req, res) => {
+  try {
+    const nurseId = String(req.user?.userId || '69e4a7b448b12a93326cd65f');
+    const { patient_id, patientNationalId, weight, height, blood_sugar, cholesterol_level, Pressure_level, notes } = req.body;
+
+    let patientId = patient_id ? String(patient_id) : '';
+    if (!patientId && patientNationalId) {
+      const patient = await Patient.findOne({ national_id: patientNationalId }).select('_id').lean();
+      if (!patient) return res.status(404).json({ message: 'No patient found.' });
+      patientId = String(patient._id);
+    }
+
+    if (!patientId) {
+      return res.status(400).json({ message: 'patient_id or patientNationalId is required' });
+    }
+
+    if (!nurseId) {
+      return res.status(401).json({ message: 'Nurse authentication is required' });
+    }
+
+    const { orgConfig } = resolveOrg(req);
+    const onChain = await submitTx(
+      orgConfig,
+      'upsertPatientAnalytics',
+      patientId,
+      nurseId,
+      '',
+      String(weight ?? ''),
+      String(height ?? ''),
+      String(blood_sugar ?? ''),
+      String(cholesterol_level ?? ''),
+      String(Pressure_level ?? ''),
+      String(notes ?? ''),
+      'NURSE'
+    );
+
+    const record = await Parameters.create({
+      patient_id: patientId,
+      weight: weight ?? 'undefined',
+      height: height ?? 'undefined',
+      blood_sugar: blood_sugar ?? 'undefined',
+      cholesterol_level: cholesterol_level ?? 'undefined',
+      Pressure_level: Pressure_level ?? 'undefined',
+      notes: notes ?? 'undefined',
+      updatedBy: nurseId,
+      updatedByRole: 'nurse',
+      blockchainTxId: onChain?.txId || '',
+      blockchainStoredAt: onChain?.updatedAt ? new Date(onChain.updatedAt) : new Date(),
+    });
+
+    return res.status(200).json({
+      message: 'Patient analytics saved',
+      parameters: record,
+      blockchain: onChain,
+    });
+  } catch (error) {
+    console.error('Error upserting patient analytics:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
 };

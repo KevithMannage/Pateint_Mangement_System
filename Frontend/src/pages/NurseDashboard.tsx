@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FaEnvelope, FaPhone, FaHospital, FaIdCard, FaUserShield, FaCog, FaUserNurse } from 'react-icons/fa';
 import { CheckCircle, HeartPulse, Users, Calendar, ClipboardList, Clock, ArrowRight, Star } from 'lucide-react';
+import DashboardNavbar from '../components/NurseNavbar';
 
 interface NurseUser {
   _id?: string;
@@ -87,10 +88,10 @@ const NurseDashboard = () => {
   ];
 
   const quickActions = [
-    { icon: ClipboardList, label: 'Review Care Notes', color: 'from-blue-500 to-blue-600', hoverColor: 'hover:from-blue-600 hover:to-blue-700' },
-    { icon: Users, label: 'Patient Updates', color: 'from-green-500 to-green-600', hoverColor: 'hover:from-green-600 hover:to-green-700' },
-    { icon: Calendar, label: 'Shift Schedule', color: 'from-purple-500 to-purple-600', hoverColor: 'hover:from-purple-600 hover:to-purple-700' },
-    { icon: FaCog, label: 'Profile Settings', color: 'from-gray-500 to-gray-600', hoverColor: 'hover:from-gray-600 hover:to-gray-700' },
+    { icon: ClipboardList, label: 'Add Parameters', color: 'from-blue-500 to-blue-600', hoverColor: 'hover:from-blue-600 hover:to-blue-700', to: '/addrecords' },
+    { icon: Users, label: 'Add Reports', color: 'from-green-500 to-green-600', hoverColor: 'hover:from-green-600 hover:to-green-700', to: '/addreports' },
+    { icon: Calendar, label: 'Shift Schedule', color: 'from-purple-500 to-purple-600', hoverColor: 'hover:from-purple-600 hover:to-purple-700', to: '/nurse/dashboard' },
+    { icon: FaCog, label: 'Profile Settings', color: 'from-gray-500 to-gray-600', hoverColor: 'hover:from-gray-600 hover:to-gray-700', to: '/nurse/dashboard' },
   ];
 
   const recentActivities = [
@@ -101,6 +102,7 @@ const NurseDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-cyan-950/20 to-slate-900 relative overflow-hidden dark:bg-black">
+      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
       <div className="max-w-7xl mx-auto p-6 lg:p-8 relative z-10">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="mb-8">
@@ -225,7 +227,11 @@ const NurseDashboard = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {quickActions.map((action) => (
-                    <button key={action.label} className={`p-4 bg-gradient-to-r ${action.color} ${action.hoverColor} rounded-xl text-white font-medium transition-all duration-200 flex items-center space-x-3 shadow-lg hover:shadow-xl`}>
+                    <button
+                      key={action.label}
+                      onClick={() => navigate(action.to)}
+                      className={`p-4 bg-gradient-to-r ${action.color} ${action.hoverColor} rounded-xl text-white font-medium transition-all duration-200 flex items-center space-x-3 shadow-lg hover:shadow-xl`}
+                    >
                       <action.icon className="w-5 h-5" />
                       <span>{action.label}</span>
                     </button>

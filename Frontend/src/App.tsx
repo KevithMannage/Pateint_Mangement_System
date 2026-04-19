@@ -18,6 +18,8 @@ import Appointment from './pages/Appointment';
 import NewPatient from './pages/NewPatient';
 import Dashboardnew from './pages/Dashboardnew';
 import NurseDashboard from './pages/NurseDashboard';
+import NursePatientSearch from './pages/NursePatientSearch';
+import NursePatientProfile from './pages/NursePatientProfile';
 import MedicalRecordDetail from './components/NewPatient/MedicalRecordDetail';
 import ReportWrapper from './pages/reports';
 import AddPatient from './pages/AddPatient';
@@ -50,6 +52,8 @@ function App() {
         <Route path="/resetpassword" element={<ResetPassword />} />
         <Route path="/dashboard" element={<Dashboardnew />} />
         <Route path="/nurse/dashboard" element={<NurseDashboard />} />
+        <Route path="/addreports" element={<NursePatientSearch />} />
+        <Route path="/nurse/patient" element={<NursePatientProfile />} />
         <Route path="/patient-profile" element={<PatientProfilePage />} />
         <Route path="/patient-profile/:patientId" element={<PatientProfilePage />} />
         <Route path="/patient-profile" element={<PatientProfile />} />
