@@ -195,13 +195,13 @@ const Homepage: React.FC = () => {
           </div>
           <div className="flex items-center space-x-4">
             <Link 
-              to="/login"
+              to="/patient/login"
               className="text-gray-300 hover:text-white font-medium transition-colors"
             >
               Login
             </Link>
             <Link 
-              to="/signup"
+              to="/patient/signup"
               className="bg-gradient-to-r from-gray-900 to-gray-700 text-white px-6 py-2 rounded-full hover:from-black hover:to-gray-800 transition-all duration-300 shadow-md font-semibold border border-gray-900"
             >
               Sign Up
@@ -297,12 +297,12 @@ const Homepage: React.FC = () => {
               </p>
             </motion.div>
             <div className="flex flex-col sm:flex-row gap-4 w-full justify-center">
-              <YourButton as="link" to="/signup" className="group bg-gradient-to-r from-black to-gray-800 text-white border border-gray-900">
+              <YourButton as="link" to="/patient/signup" className="group bg-gradient-to-r from-black to-gray-800 text-white border border-gray-900">
                 Get Started
                 <ChevronRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform inline-block align-middle" />
               </YourButton>
               <Link 
-                to="/login"
+                to="/patient/login"
                 className="border-2 border-gray-900 text-gray-300 hover:bg-black/40 px-6 py-3 rounded-full font-medium transition-colors duration-300"
               >
                 Login to Account
@@ -397,13 +397,13 @@ const Homepage: React.FC = () => {
                 <p className="text-gray-400">
                   Join thousands of patients who trust us with their healthcare records.
                 </p>
-                <YourButton as="link" to="/signup" className="w-full sm:w-72 md:w-80 lg:w-96 bg-gradient-to-r from-black to-gray-800 text-white border border-gray-900">
+                <YourButton as="link" to="/patient/signup" className="w-full sm:w-72 md:w-80 lg:w-96 bg-gradient-to-r from-black to-gray-800 text-white border border-gray-900">
                   Create Your Account
                 </YourButton>
                 <p className="text-center text-sm text-gray-400">
                   Already have an account?{" "}
                   <Link 
-                    to="/login"
+                    to="/patient/login"
                     className="text-gray-300 hover:underline font-medium"
                   >
                     Sign in here

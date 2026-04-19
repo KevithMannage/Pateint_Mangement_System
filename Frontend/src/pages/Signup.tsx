@@ -3,8 +3,19 @@ import { useNavigate } from "react-router-dom";
 import SignupForm from "../components/Signup/SignupForm";
 import BackgroundDecorations from "../components/Signup/BackgroundDecorations";
 import LogoHeader from "../components/Signup/LogoHeader";
+import LogoHeaderNurse from "../components/Signup/LogoHeaderNurse";
 
-const Signup = () => {
+type SignupProps = {
+  signupEndpoint?: string;
+  loginPath?: string;
+  headerVariant?: 'doctor' | 'nurse';
+};
+
+const Signup = ({
+  signupEndpoint = "http://localhost:3000/doctor/signup",
+  loginPath = "/login",
+  headerVariant = 'doctor',
+}: SignupProps) => {
   const [name, setName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [email, setEmail] = useState("");
@@ -82,7 +93,7 @@ const Signup = () => {
     <section className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 flex items-center justify-center relative overflow-hidden">
       <BackgroundDecorations />
       <div className={`w-full max-w-2xl mx-auto p-6 relative z-10 transform transition-all duration-1000 ${mounted ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'}`}>
-        <LogoHeader />
+        {headerVariant === 'nurse' ? <LogoHeaderNurse /> : <LogoHeader />}
         <SignupForm
           name={name}
           setName={setName}
@@ -108,6 +119,8 @@ const Signup = () => {
           focusedField={focusedField}
           setFocusedField={setFocusedField}
           navigate={navigate}
+          signupEndpoint={signupEndpoint}
+          loginPath={loginPath}
         />
       </div>
     </section>

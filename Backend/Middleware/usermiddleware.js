@@ -42,3 +42,4 @@ export const requireRole = (...allowedRoles) => {
 };
 
 export const requireDoctor = requireRole('doctor', 'Doctor');
+export const requireNurse = requireRole('nurse', 'Nurse');

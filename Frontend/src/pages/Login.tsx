@@ -4,7 +4,11 @@ import LoginForm from "../components/Login/LoginForm";
 import BackgroundDecorations from "../components/Login/BackgroundDecorations";
 import LoginHeader from "../components/Login/LoginHeader";
 
-const Login = () => {
+type LoginProps = {
+  initialUserType?: 'doctor' | 'patient' | 'nurse';
+};
+
+const Login = ({ initialUserType = 'doctor' }: LoginProps) => {
   const [mounted, setMounted] = useState(false);
   const navigate = useNavigate();
 
@@ -12,9 +16,9 @@ const Login = () => {
     setMounted(true);
   }, []);
 
-  const navigateToDashboard = () => {
-  
-    navigate("/dashboard", { replace: true });
+  const navigateToDashboard = (role: 'doctor' | 'patient' | 'nurse') => {
+    const target = role === 'nurse' ? '/nurse/dashboard' : '/dashboard';
+    navigate(target, { replace: true });
   };
 
   const handleForgetPassword = () => {
@@ -22,7 +26,12 @@ const Login = () => {
   };
 
   const handleSignupNavigate = () => {
-    navigate("/signup");
+    const target = initialUserType === 'nurse'
+      ? '/nurse/signup'
+      : initialUserType === 'patient'
+        ? '/patient/signup'
+        : '/doctor/signup';
+    navigate(target);
   };
 
   return (
@@ -33,7 +42,8 @@ const Login = () => {
         <LoginForm
           handleForgetPassword={handleForgetPassword as () => void}
           handleSignupNavigate={handleSignupNavigate as () => void}
-          navigateToDashboard={navigateToDashboard as () => void}
+          navigateToDashboard={navigateToDashboard}
+          userType={initialUserType}
         />
       </div>
     </section>

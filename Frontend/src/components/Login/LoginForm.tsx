@@ -3,9 +3,10 @@ import axios from "axios";
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaSpinner } from "react-icons/fa";
 
 type LoginFormProps = {
-  navigateToDashboard: () => void;
+  navigateToDashboard: (role: 'doctor' | 'patient' | 'nurse') => void;
   handleForgetPassword: () => void;
   handleSignupNavigate: () => void;
+  userType: 'doctor' | 'patient' | 'nurse';
 };
 
 type LoginErrors = {
@@ -14,7 +15,7 @@ type LoginErrors = {
   password?: string;
 };
 
-const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForgetPassword, handleSignupNavigate }) => {
+const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForgetPassword, handleSignupNavigate, userType }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<LoginErrors>({});
@@ -23,24 +24,27 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
   const [isFormFocused, setIsFormFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [userType, setUserType] = useState<'doctor' | 'patient'>('doctor');
-
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setErrors({});
 
     try {
-      const endpoint = userType === 'doctor'
-        ? "http://localhost:3000/doctor/login"
-        : "http://localhost:3000/patient/login";
+      const endpoint =
+        userType === 'doctor'
+          ? "http://localhost:3000/doctor/login"
+          : userType === 'nurse'
+            ? "http://localhost:3000/nurse/login"
+            : "http://localhost:3000/patient/login";
       const response = await axios.post(endpoint, {
         email,
         password,
       });
 
       console.log("Login success:", response.data);
-      localStorage.setItem("isDoctor",  response.data.user.role === 'doctor' ? "true" : "false");
+      const normalizedRole = String(response.data.user.role || userType).toLowerCase() as 'doctor' | 'patient' | 'nurse';
+      localStorage.setItem("isDoctor", normalizedRole === 'doctor' ? "true" : "false");
+      localStorage.setItem("userRole", normalizedRole);
       localStorage.setItem("accessToken", response.data.accessToken);
       localStorage.setItem("refreshToken", response.data.refreshToken);
       localStorage.setItem("userId", response.data.user._id);
@@ -49,7 +53,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
       // Redirect to dashboard after a short delay
       if (navigateToDashboard) {
         setTimeout(() => {
-          navigateToDashboard();
+          navigateToDashboard(normalizedRole);
         }, 1500);
       }
 
@@ -74,29 +78,12 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
       <div className="p-8 space-y-6">
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-bold text-gray-100">Welcome Back</h2>
-          <p className="text-gray-400 text-sm">Sign in to access your events</p>
+          <p className="text-gray-400 text-sm">Sign in to access your {userType} portal</p>
         </div>
-
-        {/* User Type Toggle - Enhanced UI */}
-        <div className="flex justify-center mb-6">
-          <div className="flex bg-gray-800/60 rounded-full p-1 shadow-inner border border-gray-700">
-            <button
-              type="button"
-              className={`px-6 py-2 rounded-full font-semibold focus:outline-none transition-all duration-200 text-sm
-                ${userType === 'doctor' ? 'bg-gradient-to-r from-gray-900 to-gray-700 text-white shadow-md scale-105' : 'text-gray-400 hover:text-white'}`}
-              onClick={() => setUserType('doctor')}
-            >
-              Doctor
-            </button>
-            <button
-              type="button"
-              className={`px-6 py-2 rounded-full font-semibold focus:outline-none transition-all duration-200 text-sm
-                ${userType === 'patient' ? 'bg-gradient-to-r from-gray-900 to-gray-700 text-white shadow-md scale-105' : 'text-gray-400 hover:text-white'}`}
-              onClick={() => setUserType('patient')}
-            >
-              Patient
-            </button>
-          </div>
+        <div className="flex justify-center">
+          <span className="px-4 py-2 rounded-full border border-gray-700 bg-gray-800/60 text-sm font-semibold uppercase tracking-[0.2em] text-gray-200">
+            {userType}
+          </span>
         </div>
 
         {/* Error Message */}
@@ -226,30 +213,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
             >
               Sign up
             </button>
-            <div className="flex justify-center gap-4 mt-4">
-              <button
-              type="button"
-              className="py-2 px-4 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-medium transition-colors duration-300"
-              onClick={() => {
-                // Add your logic for patient signup here
-                // For example, navigate to patient signup page
-                window.location.href = "/signup-patient";
-              }}
-              >
-              Signup as Patient
-              </button>
-              <button
-              type="button"
-              className="py-2 px-4 rounded-lg bg-green-700 hover:bg-green-800 text-white font-medium transition-colors duration-300"
-              onClick={() => {
-                // Add your logic for doctor login here
-                // For example, navigate to doctor login page
-                window.location.href = "/signup";
-              }}
-              >
-              Signup as Doctor
-              </button>
-            </div>
           </p>
         </div>
       </div>

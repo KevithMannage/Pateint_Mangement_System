@@ -1,7 +1,11 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import './App.css'
-import Login from './pages/Login'
-import Signup from './pages/Signup'
+import DoctorLogin from './pages/DoctorLogin'
+import PatientLogin from './pages/PatientLogin'
+import NurseLogin from './pages/NurseLogin'
+import NurseSignup from './pages/NurseSignup'
+import DoctorSignup from './pages/DoctorSignup'
+import PatientSignup from './pages/PatientSignup'
 import ForgetPassword from './pages/FogetPassword'
 import ResetPassword from './pages/ResetPassword'
 // import Dashboard from './pages/Dashboard'
@@ -13,6 +17,7 @@ import AddRecordForm from './pages/record';
 import Appointment from './pages/Appointment';
 import NewPatient from './pages/NewPatient';
 import Dashboardnew from './pages/Dashboardnew';
+import NurseDashboard from './pages/NurseDashboard';
 import MedicalRecordDetail from './components/NewPatient/MedicalRecordDetail';
 import ReportWrapper from './pages/reports';
 import AddPatient from './pages/AddPatient';
@@ -31,13 +36,20 @@ function App() {
         <Route path="/" element={<Homepage />} />
         <Route path="/records" element={<AddRecordForm/>} />
         {/* Define other routes here */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+        <Route path="/login" element={<DoctorLogin />} />
+        <Route path="/doctor/login" element={<DoctorLogin />} />
+        <Route path="/patient/login" element={<PatientLogin />} />
+        <Route path="/nurse/login" element={<NurseLogin />} />
+        <Route path="/signup" element={<DoctorSignup />} />
+        <Route path="/doctor/signup" element={<DoctorSignup />} />
+        <Route path="/patient/signup" element={<PatientSignup />} />
+        <Route path="/nurse/signup" element={<NurseSignup />} />
         <Route path="/messages" element={<Messaging />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/forgetpassword" element={<ForgetPassword />} />
         <Route path="/resetpassword" element={<ResetPassword />} />
         <Route path="/dashboard" element={<Dashboardnew />} />
+        <Route path="/nurse/dashboard" element={<NurseDashboard />} />
         <Route path="/patient-profile" element={<PatientProfilePage />} />
         <Route path="/patient-profile/:patientId" element={<PatientProfilePage />} />
         <Route path="/patient-profile" element={<PatientProfile />} />

@@ -2,6 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import DoctorRoutes from './Routes/DoctorRoutes.js';
+import NurseRoutes from './Routes/NurseRoutes.js';
 import PatientRoutes from './Routes/PatientRoutes.js';
 import chatRoutes from './Routes/chatRoutes.js';
 import appointmentRoutes from './Routes/AppointmentRoutes.js';
@@ -29,6 +30,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/doctor', DoctorRoutes);
+app.use('/nurse', NurseRoutes);
 app.use('/patient', PatientRoutes);
 app.use('/chat', chatRoutes);
 app.use('/appointments', appointmentRoutes);

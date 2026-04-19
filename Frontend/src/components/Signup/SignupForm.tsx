@@ -26,6 +26,8 @@ interface SignupFormProps {
   focusedField: string;
   setFocusedField: (field: string) => void;
   navigate: (path: string) => void;
+  signupEndpoint?: string;
+  loginPath?: string;
 }
 
 const SignupForm = ({
@@ -53,6 +55,8 @@ const SignupForm = ({
   focusedField,
   setFocusedField,
   navigate,
+  signupEndpoint = "http://localhost:3000/doctor/signup",
+  loginPath = "/login",
 }: SignupFormProps) => {
   const isFormInvalid =
     Object.keys(errors).length > 0 ||
@@ -69,7 +73,7 @@ const SignupForm = ({
     setErrors({}); // Clear previous errors
 
     try {
-      const response = await axios.post("http://localhost:3000/doctor/signup", {
+      const response = await axios.post(signupEndpoint, {
         fullname: name,
         phone: phoneNumber,
         email,
@@ -92,7 +96,7 @@ const SignupForm = ({
 
       // Delay navigation to login page
       setTimeout(() => {
-        navigate("/login");
+        navigate(loginPath);
       }, 1500);
 
     } catch (error) {
@@ -316,7 +320,7 @@ const SignupForm = ({
           <p className="text-sm text-gray-400">
             Already have an account?{' '}
             <button
-              onClick={() => navigate("/login")}
+              onClick={() => navigate(loginPath)}
               className="text-gray-400 hover:text-gray-200 font-medium transition-colors duration-300 hover:underline"
               type="button"
             >
