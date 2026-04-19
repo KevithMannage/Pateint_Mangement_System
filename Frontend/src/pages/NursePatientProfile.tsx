@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import NurseNavbar from '../components/NurseNavbar';
 import { Box, Paper, Typography, Button, CircularProgress, TextField } from '@mui/material';
+import { Activity, FileText, HeartPulse, Mail, Phone, ShieldCheck, Upload, UserRound } from 'lucide-react';
+import NurseNavbar from '../components/NurseNavbar';
 
 type PatientDetails = {
   _id: string;
@@ -10,6 +11,7 @@ type PatientDetails = {
   phone: string;
   national_id: string;
   email?: string;
+  profileImage?: string;
 };
 
 type PatientParameters = {
@@ -38,14 +40,29 @@ type NursePatientInfoResponse = {
 const useQuery = () => new URLSearchParams(useLocation().search);
 
 const darkTextFieldSx = {
-  input: { color: '#e0f7fa', background: '#181c24' },
-  label: { color: '#00eaff' },
+  input: { color: '#ffffff', background: '#121b29', borderRadius: '16px' },
+  textarea: { color: '#ffffff' },
+  label: { color: '#7dd3fc' },
+  '& .MuiInputLabel-root.Mui-focused': { color: '#a5f3fc' },
   '& .MuiOutlinedInput-root': {
-    background: '#181c24',
-    '& fieldset': { borderColor: '#00eaff' },
-    '&:hover fieldset': { borderColor: '#00eaff' },
+    background: 'rgba(15, 23, 42, 0.76)',
+    borderRadius: '16px',
+    '& input, & textarea': {
+      color: '#ffffff',
+      WebkitTextFillColor: '#ffffff',
+    },
+    '& fieldset': { borderColor: 'rgba(103,232,249,0.28)' },
+    '&:hover fieldset': { borderColor: '#67e8f9' },
+    '&.Mui-focused fieldset': { borderColor: '#67e8f9', boxShadow: '0 0 0 3px rgba(103,232,249,0.12)' },
   },
 } as const;
+
+const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage || profileImage === 'undefined') return '';
+  if (profileImage.startsWith('data:image')) return profileImage;
+  if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
+  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+};
 
 export default function NursePatientProfile() {
   const navigate = useNavigate();
@@ -59,6 +76,7 @@ export default function NursePatientProfile() {
   const [savingReport, setSavingReport] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'records' | 'reports'>(initialTab);
+  const [showAllReports, setShowAllReports] = useState(false);
   const [data, setData] = useState<NursePatientInfoResponse | null>(null);
   const [analyticsForm, setAnalyticsForm] = useState({
     weight: '',
@@ -74,6 +92,8 @@ export default function NursePatientProfile() {
     hospitalId: localStorage.getItem('hospitalId') || '',
   });
   const [reportFile, setReportFile] = useState<File | null>(null);
+  const profileImageUrl = getProfileImageUrl(data?.patient?.profileImage);
+  const visibleReports = showAllReports ? data?.reports ?? [] : (data?.reports ?? []).slice(0, 2);
 
   const fetchPatient = async () => {
     if (!nationalId) {
@@ -94,6 +114,7 @@ export default function NursePatientProfile() {
       );
 
       setData(response.data);
+      setShowAllReports(false);
       setAnalyticsForm({
         weight: response.data.parameters?.weight && response.data.parameters.weight !== 'undefined' ? response.data.parameters.weight : '',
         height: response.data.parameters?.height && response.data.parameters.height !== 'undefined' ? response.data.parameters.height : '',
@@ -185,25 +206,89 @@ export default function NursePatientProfile() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-[#10131a] to-[#181c24] relative overflow-hidden">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.14),_transparent_22%),linear-gradient(135deg,#04070d_0%,#0a1320_42%,#0f1724_100%)] relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-28 left-16 h-80 w-80 rounded-full bg-cyan-400/10 blur-3xl" />
+        <div className="absolute top-44 right-8 h-[28rem] w-[28rem] rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="absolute bottom-0 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-emerald-400/10 blur-3xl" />
+      </div>
+
       <NurseNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
-      <Box sx={{ maxWidth: 1100, mx: 'auto', py: 6, px: { xs: 2, md: 4 } }}>
-        <Paper elevation={8} sx={{ borderRadius: 6, p: { xs: 3, md: 5 }, background: 'rgba(10,12,24,0.92)', backdropFilter: 'blur(20px)', boxShadow: '0 8px 32px 0 rgba(0,0,0,0.7)', border: '1.5px solid #222b3a' }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
+
+      <Box sx={{ maxWidth: 1180, mx: 'auto', py: { xs: 5, md: 7 }, px: { xs: 2, md: 4 }, position: 'relative', zIndex: 1 }}>
+        <Paper
+          elevation={0}
+          sx={{
+            borderRadius: 8,
+            p: { xs: 3, md: 5 },
+            background: 'linear-gradient(180deg, rgba(8,17,29,0.94) 0%, rgba(12,20,34,0.88) 100%)',
+            backdropFilter: 'blur(22px)',
+            boxShadow: '0 30px 80px rgba(0,0,0,0.45)',
+            border: '1px solid rgba(148,163,184,0.16)',
+          }}
+        >
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
             <Box>
-              <Typography variant="h4" fontWeight={800} color="#00eaff" mb={0.5}>Patient Profile</Typography>
-              <Typography color="#80deea">NIC: {nationalId || 'N/A'}</Typography>
+              <Typography variant="overline" sx={{ color: '#67e8f9', letterSpacing: '0.24em', fontWeight: 800 }}>
+                Nurse Patient View
+              </Typography>
+              <Typography variant="h3" fontWeight={800} color="#effdff" mb={0.5}>Patient Profile</Typography>
+              <Typography color="#9ac9da">NIC: {nationalId || 'N/A'}</Typography>
             </Box>
-            <Button variant="outlined" color="inherit" onClick={() => navigate(activeTab === 'reports' ? '/addreports' : '/addrecords')}>
+            <Button
+              variant="outlined"
+              color="inherit"
+              onClick={() => navigate('/addreports')}
+              sx={{
+                borderRadius: 999,
+                px: 3,
+                py: 1.1,
+                borderColor: 'rgba(103,232,249,0.35)',
+                color: '#d8fbff',
+                background: 'rgba(15, 23, 42, 0.45)',
+              }}
+            >
               Back to Search
             </Button>
           </Box>
 
-          {error && <Typography color="error" mt={2}>{error}</Typography>}
+          {error && (
+            <Paper elevation={0} sx={{ mt: 3, borderRadius: 4, p: 2, background: 'rgba(127, 29, 29, 0.28)', border: '1px solid rgba(248, 113, 113, 0.25)' }}>
+              <Typography color="#fecaca">{error}</Typography>
+            </Paper>
+          )}
 
-          <Box sx={{ display: 'flex', gap: 2, mt: 3, mb: 3 }}>
-            <Button variant={activeTab === 'records' ? 'contained' : 'outlined'} onClick={() => setActiveTab('records')}>Parameters</Button>
-            <Button variant={activeTab === 'reports' ? 'contained' : 'outlined'} onClick={() => setActiveTab('reports')}>Reports</Button>
+          <Box sx={{ display: 'flex', gap: 1.5, mt: 3.5, mb: 3.5, flexWrap: 'wrap' }}>
+            <Button
+              variant="contained"
+              onClick={() => setActiveTab('records')}
+              startIcon={<HeartPulse size={18} />}
+              sx={{
+                borderRadius: 999,
+                px: 2.6,
+                py: 1.1,
+                background: activeTab === 'records' ? 'linear-gradient(90deg, #0891b2 0%, #14b8a6 100%)' : 'rgba(15, 23, 42, 0.55)',
+                color: '#effdff',
+                boxShadow: activeTab === 'records' ? '0 12px 28px rgba(6,182,212,0.25)' : 'none',
+              }}
+            >
+              Parameters
+            </Button>
+            <Button
+              variant="contained"
+              onClick={() => setActiveTab('reports')}
+              startIcon={<FileText size={18} />}
+              sx={{
+                borderRadius: 999,
+                px: 2.6,
+                py: 1.1,
+                background: activeTab === 'reports' ? 'linear-gradient(90deg, #7c3aed 0%, #0ea5e9 100%)' : 'rgba(15, 23, 42, 0.55)',
+                color: '#effdff',
+                boxShadow: activeTab === 'reports' ? '0 12px 28px rgba(124,58,237,0.24)' : 'none',
+              }}
+            >
+              Reports
+            </Button>
           </Box>
 
           {loading ? (
@@ -212,35 +297,133 @@ export default function NursePatientProfile() {
               <Typography color="#b2ebf2">Loading patient data...</Typography>
             </Box>
           ) : data?.patient ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1.2fr' }, gap: 3 }}>
-              <Paper elevation={4} sx={{ borderRadius: 4, p: 3, background: 'rgba(0, 40, 60, 0.85)', border: '1.5px solid #00eaff', boxShadow: '0 2px 12px #00eaff22' }}>
-                <Typography variant="h6" color="#00eaff" fontWeight={800} mb={2}>Patient Details</Typography>
-                <Typography fontWeight={800} color="#e0f7fa">{data.patient.fullname}</Typography>
-                <Typography variant="body2" color="#80deea">Phone: {data.patient.phone}</Typography>
-                <Typography variant="body2" color="#80deea">NIC: {data.patient.national_id}</Typography>
-                {data.patient.email && <Typography variant="body2" color="#80deea">Email: {data.patient.email}</Typography>}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '0.9fr 1.1fr' }, gap: 3 }}>
+              <Paper
+                elevation={0}
+                sx={{
+                  borderRadius: 6,
+                  p: 3,
+                  background: 'linear-gradient(180deg, rgba(9, 23, 38, 0.95) 0%, rgba(8, 16, 28, 0.92) 100%)',
+                  border: '1px solid rgba(34,211,238,0.18)',
+                  boxShadow: '0 20px 40px rgba(0,0,0,0.24)',
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+                  <Box
+                    sx={{
+                      width: 62,
+                      height: 62,
+                      borderRadius: '18px',
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'linear-gradient(135deg, rgba(34,211,238,0.24), rgba(16,185,129,0.2))',
+                      border: '1px solid rgba(103,232,249,0.24)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {profileImageUrl ? (
+                      <img src={profileImageUrl} alt={data.patient.fullname} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <UserRound size={28} color="#67e8f9" />
+                    )}
+                  </Box>
+                  <Box>
+                    <Typography variant="h5" fontWeight={800} color="#effdff">{data.patient.fullname}</Typography>
+                    <Typography color="#9ecfe0">Active patient profile</Typography>
+                  </Box>
+                </Box>
+
+                <Box sx={{ display: 'grid', gap: 1.6 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: '#a5f3fc' }}>
+                    <Phone size={16} />
+                    <Typography color="#d9fbff">{data.patient.phone}</Typography>
+                  </Box>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: '#a5f3fc' }}>
+                    <ShieldCheck size={16} />
+                    <Typography color="#d9fbff">{data.patient.national_id}</Typography>
+                  </Box>
+                  {data.patient.email && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: '#a5f3fc' }}>
+                      <Mail size={16} />
+                      <Typography color="#d9fbff">{data.patient.email}</Typography>
+                    </Box>
+                  )}
+                </Box>
+
+                <Box
+                  sx={{
+                    mt: 3,
+                    p: 2.2,
+                    borderRadius: 4,
+                    background: 'linear-gradient(135deg, rgba(34,211,238,0.14), rgba(16,185,129,0.08))',
+                    border: '1px solid rgba(34,211,238,0.14)',
+                  }}
+                >
+                  <Typography color="#effdff" fontWeight={700} mb={0.8}>
+                    Nurse Note
+                  </Typography>
+                  <Typography color="#b9dce8" variant="body2" sx={{ lineHeight: 1.7 }}>
+                    Use this workspace to record patient parameters and attach supporting reports in a clean, traceable flow.
+                  </Typography>
+                </Box>
 
                 {activeTab === 'reports' && (
                   <Box sx={{ mt: 4 }}>
-                    <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>Patient Reports</Typography>
+                    <Typography variant="h6" color="#ede9fe" fontWeight={900} mb={2}>Patient Reports</Typography>
                     <Box display="flex" flexDirection="column" gap={1.5}>
-                      {data.reports?.length ? data.reports.map((report) => (
-                        <Paper key={report.recordId} elevation={2} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 28, 45, 0.95)', boxShadow: '0 2px 8px #a78bfa33' }}>
-                          <Typography fontWeight={700} color="#f5f3ff">{report.recordType}</Typography>
-                          <Typography variant="body2" color="#c4b5fd">{report.description || 'No description provided.'}</Typography>
-                          <Typography variant="caption" color="#94a3b8">
+                      {data.reports?.length ? visibleReports.map((report) => (
+                        <Paper
+                          key={report.recordId}
+                          elevation={0}
+                          sx={{
+                            p: 2,
+                            borderRadius: 4,
+                            background: 'linear-gradient(180deg, rgba(22, 28, 45, 0.96), rgba(13, 18, 31, 0.96))',
+                            border: '1px solid rgba(167,139,250,0.18)',
+                          }}
+                        >
+                          <Typography fontWeight={700} color="#f5f3ff" sx={{ textTransform: 'capitalize' }}>{report.recordType}</Typography>
+                          <Typography variant="body2" color="#f5f3ff" sx={{ mt: 0.8 }}>{report.description || 'No description provided.'}</Typography>
+                          <Typography variant="caption" color="#94a3b8" sx={{ display: 'block', mt: 1.1 }}>
                             {report.createdAt ? new Date(report.createdAt).toLocaleString() : 'No date'} • {report.uploadedByRole || 'STAFF'}
                           </Typography>
                         </Paper>
                       )) : <Typography color="#d8b4fe">No reports uploaded yet.</Typography>}
                     </Box>
+                    {data.reports.length > 2 && (
+                      <Button
+                        variant="text"
+                        onClick={() => setShowAllReports((current) => !current)}
+                        sx={{
+                          mt: 1.5,
+                          px: 0,
+                          color: '#c4b5fd',
+                          fontWeight: 700,
+                          alignSelf: 'flex-start',
+                        }}
+                      >
+                        {showAllReports ? 'Show Less Reports' : `View All Records (${data.reports.length})`}
+                      </Button>
+                    )}
                   </Box>
                 )}
               </Paper>
 
               {activeTab === 'records' ? (
-                <Paper elevation={4} sx={{ borderRadius: 4, p: 3, background: 'rgba(40, 20, 70, 0.85)', border: '1.5px solid #a78bfa', boxShadow: '0 2px 12px #a78bfa33' }}>
-                  <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>Add Patient Parameters</Typography>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    borderRadius: 6,
+                    p: 3,
+                    background: 'linear-gradient(180deg, rgba(27, 19, 53, 0.94), rgba(18, 17, 39, 0.92))',
+                    border: '1px solid rgba(167,139,250,0.22)',
+                    boxShadow: '0 20px 40px rgba(0,0,0,0.24)',
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 2.5 }}>
+                    <HeartPulse size={20} color="#c4b5fd" />
+                    <Typography variant="h6" color="#ede9fe" fontWeight={900}>Add Patient Parameters</Typography>
+                  </Box>
                   <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
                     <TextField label="Weight" value={analyticsForm.weight} onChange={(e) => setAnalyticsForm((f) => ({ ...f, weight: e.target.value }))} fullWidth sx={darkTextFieldSx} />
                     <TextField label="Height" value={analyticsForm.height} onChange={(e) => setAnalyticsForm((f) => ({ ...f, height: e.target.value }))} fullWidth sx={darkTextFieldSx} />
@@ -250,24 +433,74 @@ export default function NursePatientProfile() {
                     <TextField label="Notes" value={analyticsForm.notes} onChange={(e) => setAnalyticsForm((f) => ({ ...f, notes: e.target.value }))} fullWidth multiline minRows={2} sx={darkTextFieldSx} />
                   </Box>
                   <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                    <Button variant="contained" onClick={onSaveAnalytics} disabled={savingVitals}>
+                    <Button
+                      variant="contained"
+                      onClick={onSaveAnalytics}
+                      disabled={savingVitals}
+                      startIcon={<Activity size={18} />}
+                      sx={{
+                        borderRadius: 999,
+                        px: 3,
+                        py: 1.1,
+                        background: 'linear-gradient(90deg, #8b5cf6 0%, #06b6d4 100%)',
+                        color: '#f8fafc',
+                        boxShadow: '0 12px 26px rgba(59,130,246,0.24)',
+                      }}
+                    >
                       {savingVitals ? 'Saving...' : 'Save Parameters'}
                     </Button>
                   </Box>
                 </Paper>
               ) : (
-                <Paper elevation={4} sx={{ borderRadius: 4, p: 3, background: 'rgba(0, 60, 40, 0.85)', border: '1.5px solid #00ffb7', boxShadow: '0 2px 12px #00ffb733' }}>
-                  <Typography variant="h6" color="#00ffb7" fontWeight={900} mb={2}>Add Patient Report</Typography>
+                <Paper
+                  elevation={0}
+                  sx={{
+                    borderRadius: 6,
+                    p: 3,
+                    background: 'linear-gradient(180deg, rgba(6, 42, 36, 0.94), rgba(7, 28, 27, 0.92))',
+                    border: '1px solid rgba(52,211,153,0.22)',
+                    boxShadow: '0 20px 40px rgba(0,0,0,0.24)',
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, mb: 2.5 }}>
+                    <Upload size={20} color="#6ee7b7" />
+                    <Typography variant="h6" color="#d1fae5" fontWeight={900}>Add Patient Report</Typography>
+                  </Box>
                   <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
                     <TextField label="Record Type" value={reportForm.recordType} onChange={(e) => setReportForm((f) => ({ ...f, recordType: e.target.value }))} fullWidth sx={darkTextFieldSx} />
                     <TextField label="Hospital ID" value={reportForm.hospitalId} onChange={(e) => setReportForm((f) => ({ ...f, hospitalId: e.target.value }))} fullWidth sx={darkTextFieldSx} />
                     <TextField label="Description" value={reportForm.description} onChange={(e) => setReportForm((f) => ({ ...f, description: e.target.value }))} fullWidth multiline minRows={3} sx={darkTextFieldSx} />
-                    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        borderRadius: 4,
+                        border: '1px dashed rgba(110,231,183,0.35)',
+                        background: 'rgba(15, 23, 42, 0.42)',
+                        px: 2,
+                        py: 1.5,
+                        color: '#d1fae5',
+                      }}
+                    >
                       <input type="file" onChange={(e) => setReportFile(e.target.files?.[0] || null)} />
                     </Box>
                   </Box>
                   <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                    <Button variant="contained" color="success" onClick={onUploadReport} disabled={savingReport}>
+                    <Button
+                      variant="contained"
+                      color="success"
+                      onClick={onUploadReport}
+                      disabled={savingReport}
+                      startIcon={<Upload size={18} />}
+                      sx={{
+                        borderRadius: 999,
+                        px: 3,
+                        py: 1.1,
+                        background: 'linear-gradient(90deg, #059669 0%, #06b6d4 100%)',
+                        color: '#f0fdf4',
+                        boxShadow: '0 12px 26px rgba(16,185,129,0.24)',
+                      }}
+                    >
                       {savingReport ? 'Uploading...' : 'Upload Report'}
                     </Button>
                   </Box>
