@@ -731,7 +731,10 @@ export const getinformationpatient = async (req, res) => {
       return res.status(403).json({ message: 'You can only view/update patients who have a confirmed appointment with you.' });
     }
 
-    const parameters = await Parameters.findOne({ patient_id: String(patient._id) }).lean();
+    const parameterHistory = await Parameters.find({ patient_id: String(patient._id) })
+      .sort({ createdAt: 1, date: 1, _id: 1 })
+      .lean();
+    const parameters = parameterHistory.length > 0 ? parameterHistory[parameterHistory.length - 1] : null;
     const records = await Medical.find({ patient_id: String(patient._id) }).lean();
 
     // Record an on-chain VIEW audit log (best-effort; do not block UI if Fabric is down)
@@ -752,6 +755,7 @@ export const getinformationpatient = async (req, res) => {
       message: "User profile with parameter details and medical records",
       patient,
       parameters,
+      parameterHistory,
       records,
     });
   } catch (error) {
@@ -776,6 +780,28 @@ const pickUpdateFields = (body) => {
   const update = {};
   for (const key of allowed) {
     if (body[key] !== undefined) update[key] = body[key];
+  }
+  return update;
+};
+
+const pickAnalyticsFields = (body) => {
+  const fieldMap = {
+    weight: 'weight',
+    height: 'height',
+    blood_sugar: 'blood_sugar',
+    bloodSugar: 'blood_sugar',
+    cholesterol_level: 'cholesterol_level',
+    cholesterolLevel: 'cholesterol_level',
+    Pressure_level: 'Pressure_level',
+    pressureLevel: 'Pressure_level',
+    notes: 'notes',
+  };
+
+  const update = {};
+  for (const [incoming, normalized] of Object.entries(fieldMap)) {
+    if (body[incoming] !== undefined) {
+      update[normalized] = body[incoming];
+    }
   }
   return update;
 };
@@ -857,6 +883,94 @@ export const upsertMedicalHistoryForPatient = async (req, res) => {
     });
   } catch (error) {
     console.error('Error upserting medical history:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+export const upsertPatientAnalyticsForPatient = async (req, res) => {
+  try {
+    const doctorId = String(req.user?.userId || '69d3be4a7b116760e18df84c');
+    const {
+      patient_id,
+      patientNationalId,
+      appointmentId,
+    } = req.body;
+
+    let patientId = patient_id ? String(patient_id) : '';
+    if (!patientId && patientNationalId) {
+      const patient = await Patient.findOne({ national_id: patientNationalId }).select('_id').lean();
+      if (!patient) return res.status(404).json({ message: 'No patient found.' });
+      patientId = String(patient._id);
+    }
+
+    if (!patientId) {
+      return res.status(400).json({ message: 'patient_id or patientNationalId is required' });
+    }
+
+    const appointmentFilter = {
+      patientId,
+      doctorId,
+      status: { $in: ['CONFIRMED', 'COMPLETED'] },
+    };
+    if (appointmentId) appointmentFilter.appointmentId = String(appointmentId);
+
+    const appointment = await Appointment.findOne(appointmentFilter).sort({ date: -1 }).lean();
+    if (!appointment) {
+      return res.status(403).json({ message: 'No confirmed appointment found for this patient with you.' });
+    }
+
+    const analyticsUpdate = pickAnalyticsFields(req.body);
+    const savedAnalytics = {
+      weight: analyticsUpdate.weight ?? 'undefined',
+      height: analyticsUpdate.height ?? 'undefined',
+      blood_sugar: analyticsUpdate.blood_sugar ?? 'undefined',
+      cholesterol_level: analyticsUpdate.cholesterol_level ?? 'undefined',
+      Pressure_level: analyticsUpdate.Pressure_level ?? 'undefined',
+      notes: analyticsUpdate.notes ?? 'undefined',
+    };
+
+    if (!doctorId) {
+      return res.status(401).json({ message: 'Doctor authentication is required' });
+    }
+
+    const { orgConfig, mspId } = resolveOrg(req);
+    const onChain = await submitTx(
+      orgConfig,
+      'upsertPatientAnalytics',
+      patientId,
+      doctorId,
+      String(appointment.appointmentId),
+      String(savedAnalytics.weight || ''),
+      String(savedAnalytics.height || ''),
+      String(savedAnalytics.blood_sugar || ''),
+      String(savedAnalytics.cholesterol_level || ''),
+      String(savedAnalytics.Pressure_level || ''),
+      String(savedAnalytics.notes || '')
+    );
+
+    const record = await Parameters.create({
+      ...savedAnalytics,
+      patient_id: patientId,
+      appointmentId: String(appointment.appointmentId),
+      updatedBy: doctorId,
+      updatedByRole: 'doctor',
+      blockchainTxId: onChain?.txId || '',
+      blockchainStoredAt: onChain?.updatedAt ? new Date(onChain.updatedAt) : new Date(),
+    });
+
+    const reason = 'UPSERT_PATIENT_ANALYTICS';
+    await Appointment.findOneAndUpdate(
+      { appointmentId: String(appointment.appointmentId) },
+      { $push: { accessLog: { accessorId: doctorId, accessorMSP: mspId, reason, accessedAt: new Date() } } }
+    );
+
+    return res.status(200).json({
+      message: 'Patient analytics saved',
+      parameters: record,
+      appointment: { appointmentId: appointment.appointmentId, status: appointment.status, date: appointment.date },
+    });
+  } catch (error) {
+    console.error('Error upserting patient analytics:', error);
     return res.status(500).json({ message: 'Server error', error: error.message });
   }
 };

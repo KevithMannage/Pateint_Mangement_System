@@ -603,6 +603,11 @@ export const getinformation = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
+    const parameterHistory = await Parameters.find({ patient_id: authUser.userId })
+      .sort({ createdAt: 1, date: 1, _id: 1 })
+      .lean();
+    const parameters = parameterHistory.length > 0 ? parameterHistory[parameterHistory.length - 1] : null;
+
     // Find medical records for this patient
     const records = await Medical.find({ patient_id: authUser.userId }).lean();
 
@@ -625,6 +630,8 @@ export const getinformation = async (req, res) => {
     res.json({
       message: "User profilemedical records",
       user,
+      parameters,
+      parameterHistory,
       records, 
       Healthcare,
     });

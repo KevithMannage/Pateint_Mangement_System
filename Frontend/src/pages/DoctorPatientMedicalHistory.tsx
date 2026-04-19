@@ -37,9 +37,18 @@ type MedicalHistoryRecord = {
   appointmentId?: string;
 };
 
+type PatientParameters = {
+  weight?: string;
+  height?: string;
+  blood_sugar?: string;
+  cholesterol_level?: string;
+  Pressure_level?: string;
+  notes?: string;
+};
+
 type DoctorPatientInfoResponse = {
   patient: PatientDetails;
-  parameters: unknown;
+  parameters: PatientParameters | null;
   records: MedicalHistoryRecord[];
 };
 
@@ -94,6 +103,14 @@ export default function DoctorPatientMedicalHistory() {
     chronicDiseases: '',
     allergies: '',
   });
+  const [analyticsForm, setAnalyticsForm] = useState({
+    weight: '',
+    height: '',
+    blood_sugar: '',
+    cholesterol_level: '',
+    Pressure_level: '',
+    notes: '',
+  });
 
   const resetForm = () => {
     setEditingHistoryId(null);
@@ -107,6 +124,17 @@ export default function DoctorPatientMedicalHistory() {
       followUpDate: '',
       chronicDiseases: '',
       allergies: '',
+    });
+  };
+
+  const resetAnalyticsForm = () => {
+    setAnalyticsForm({
+      weight: data?.parameters?.weight && data.parameters.weight !== 'undefined' ? data.parameters.weight : '',
+      height: data?.parameters?.height && data.parameters.height !== 'undefined' ? data.parameters.height : '',
+      blood_sugar: data?.parameters?.blood_sugar && data.parameters.blood_sugar !== 'undefined' ? data.parameters.blood_sugar : '',
+      cholesterol_level: data?.parameters?.cholesterol_level && data.parameters.cholesterol_level !== 'undefined' ? data.parameters.cholesterol_level : '',
+      Pressure_level: data?.parameters?.Pressure_level && data.parameters.Pressure_level !== 'undefined' ? data.parameters.Pressure_level : '',
+      notes: data?.parameters?.notes && data.parameters.notes !== 'undefined' ? data.parameters.notes : '',
     });
   };
 
@@ -129,6 +157,14 @@ export default function DoctorPatientMedicalHistory() {
         }
       );
       setData(response.data);
+      setAnalyticsForm({
+        weight: response.data.parameters?.weight && response.data.parameters.weight !== 'undefined' ? response.data.parameters.weight : '',
+        height: response.data.parameters?.height && response.data.parameters.height !== 'undefined' ? response.data.parameters.height : '',
+        blood_sugar: response.data.parameters?.blood_sugar && response.data.parameters.blood_sugar !== 'undefined' ? response.data.parameters.blood_sugar : '',
+        cholesterol_level: response.data.parameters?.cholesterol_level && response.data.parameters.cholesterol_level !== 'undefined' ? response.data.parameters.cholesterol_level : '',
+        Pressure_level: response.data.parameters?.Pressure_level && response.data.parameters.Pressure_level !== 'undefined' ? response.data.parameters.Pressure_level : '',
+        notes: response.data.parameters?.notes && response.data.parameters.notes !== 'undefined' ? response.data.parameters.notes : '',
+      });
     } catch (err) {
       if (isCanceledRequest(err)) return;
       setData(null);
@@ -203,6 +239,36 @@ export default function DoctorPatientMedicalHistory() {
       resetForm();
     } catch (err) {
       setError('Failed to save medical history.');
+      console.error(err);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onSaveAnalytics = async () => {
+    if (!nationalId) {
+      setError('Patient national id is missing.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      const token = localStorage.getItem('accessToken');
+      await axios.post(
+        `http://localhost:3000/doctor/patient-analytics`,
+        {
+          patientNationalId: nationalId,
+          ...analyticsForm,
+        },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      );
+
+      await fetchPatient();
+    } catch (err) {
+      setError('Failed to save patient analytics.');
       console.error(err);
     } finally {
       setSaving(false);
@@ -450,6 +516,90 @@ export default function DoctorPatientMedicalHistory() {
                   sx={{ fontWeight: 900, borderRadius: 2 }}
                 >
                   Clear
+                </Button>
+              </Box>
+            </Paper>
+
+            <Paper
+              elevation={4}
+              sx={{
+                borderRadius: 4,
+                p: 3,
+                background: 'rgba(40, 20, 70, 0.85)',
+                border: '1.5px solid #a78bfa',
+                boxShadow: '0 2px 12px #a78bfa33',
+              }}
+            >
+              <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
+                Patient Analytics / Vitals
+              </Typography>
+
+              <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
+                <TextField
+                  label="Weight"
+                  value={analyticsForm.weight}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, weight: e.target.value }))}
+                  fullWidth
+                  sx={darkTextFieldSx}
+                />
+                <TextField
+                  label="Height"
+                  value={analyticsForm.height}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, height: e.target.value }))}
+                  fullWidth
+                  sx={darkTextFieldSx}
+                />
+                <TextField
+                  label="Blood Sugar"
+                  value={analyticsForm.blood_sugar}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, blood_sugar: e.target.value }))}
+                  fullWidth
+                  sx={darkTextFieldSx}
+                />
+                <TextField
+                  label="Cholesterol Level"
+                  value={analyticsForm.cholesterol_level}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, cholesterol_level: e.target.value }))}
+                  fullWidth
+                  sx={darkTextFieldSx}
+                />
+                <TextField
+                  label="Pressure Level"
+                  value={analyticsForm.Pressure_level}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, Pressure_level: e.target.value }))}
+                  fullWidth
+                  sx={darkTextFieldSx}
+                />
+                <TextField
+                  label="Analytics Notes"
+                  value={analyticsForm.notes}
+                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, notes: e.target.value }))}
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  sx={darkTextFieldSx}
+                />
+              </Box>
+
+              <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+                <Button
+                  variant="contained"
+                  onClick={onSaveAnalytics}
+                  disabled={saving}
+                  sx={{ fontWeight: 900, borderRadius: 2, background: '#8b5cf6' }}
+                  startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                >
+                  {saving ? 'Saving...' : 'Save Analytics'}
+                </Button>
+
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  onClick={resetAnalyticsForm}
+                  disabled={saving}
+                  sx={{ fontWeight: 900, borderRadius: 2 }}
+                >
+                  Reset Analytics
                 </Button>
               </Box>
             </Paper>

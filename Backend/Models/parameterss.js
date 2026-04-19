@@ -7,8 +7,14 @@ const parametersSchema = new mongoose.Schema({
   blood_sugar: { type: String, default: "undefined" },
   cholesterol_level: { type: String, default: "undefined" },
   Pressure_level: { type: String, default: "undefined" },
+  notes: { type: String, default: "undefined" },
+  appointmentId: { type: String, default: "" },
+  updatedBy: { type: String, default: "" },
+  updatedByRole: { type: String, default: "doctor" },
+  blockchainTxId: { type: String, default: "" },
+  blockchainStoredAt: { type: Date },
 }, {
-  timestamps: true  // ✅ This adds createdAt and updatedAt automatically
+  timestamps: true
 });
 
 export default mongoose.model("Parameters", parametersSchema);

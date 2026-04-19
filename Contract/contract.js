@@ -511,6 +511,83 @@ class HospitalContract extends Contract {
         const entry = JSON.parse(entryStr);
         return JSON.stringify({ verified: entry.recordHash === expectedHash, onChainHash: entry.recordHash, expectedHash });
     }
+
+    async upsertPatientAnalytics(ctx, patientId, staffId, appointmentId, weight, height, bloodSugar, cholesterolLevel, pressureLevel, notes) {
+        if (!patientId) throw new Error('patientId is required');
+        if (!staffId) throw new Error('staffId is required');
+
+        const key = `PARAM-${patientId}`;
+        const existing = await ctx.stub.getState(key);
+        const txTimestamp = ctx.stub.getTxTimestamp();
+        const updatedAt = new Date(txTimestamp.seconds.low * 1000).toISOString();
+        const updaterMSP = ctx.clientIdentity.getMSPID();
+
+        let record = {
+            patientId,
+            appointmentId: appointmentId || '',
+            weight: weight || '',
+            height: height || '',
+            bloodSugar: bloodSugar || '',
+            cholesterolLevel: cholesterolLevel || '',
+            pressureLevel: pressureLevel || '',
+            notes: notes || '',
+            createdAt: updatedAt,
+            updatedAt,
+            updatedBy: staffId,
+            updatedByMSP: updaterMSP,
+            txId: ctx.stub.getTxID(),
+        };
+
+        if (existing && existing.length > 0) {
+            const previous = JSON.parse(existing.toString());
+            record = {
+                ...previous,
+                patientId,
+                appointmentId: appointmentId || previous.appointmentId || '',
+                weight: weight || previous.weight || '',
+                height: height || previous.height || '',
+                bloodSugar: bloodSugar || previous.bloodSugar || '',
+                cholesterolLevel: cholesterolLevel || previous.cholesterolLevel || '',
+                pressureLevel: pressureLevel || previous.pressureLevel || '',
+                notes: notes || previous.notes || '',
+                updatedAt,
+                updatedBy: staffId,
+                updatedByMSP: updaterMSP,
+                txId: ctx.stub.getTxID(),
+            };
+        }
+
+        await ctx.stub.putState(key, Buffer.from(JSON.stringify(record)));
+        await this._writeLog(ctx, patientId, key, staffId, 'DOCTOR', 'PATIENT_ANALYTICS_UPDATED', `Updated patient analytics${appointmentId ? ` for appointment ${appointmentId}` : ''}`);
+        ctx.stub.setEvent('PatientAnalyticsUpdated', Buffer.from(JSON.stringify({ patientId, appointmentId: appointmentId || '' })));
+        return JSON.stringify(record);
+    }
+
+    async getPatientAnalytics(ctx, patientId) {
+        if (!patientId) throw new Error('patientId is required');
+        const key = `PARAM-${patientId}`;
+        const data = await ctx.stub.getState(key);
+        if (!data || data.length === 0) throw new Error(`No analytics found for patient ${patientId}`);
+        return data.toString();
+    }
+
+    async getPatientAnalyticsHistory(ctx, patientId) {
+        if (!patientId) throw new Error('patientId is required');
+        const key = `PARAM-${patientId}`;
+        const iterator = await ctx.stub.getHistoryForKey(key);
+        const history = [];
+        while (true) {
+            const res = await iterator.next();
+            if (res.done) { await iterator.close(); break; }
+            history.push({
+                txId: res.value.txId,
+                timestamp: res.value.timestamp,
+                isDelete: res.value.isDelete,
+                value: res.value.value ? JSON.parse(res.value.value.toString()) : null
+            });
+        }
+        return JSON.stringify(history);
+    }
 }
 
 exports.contracts = [HospitalContract];
