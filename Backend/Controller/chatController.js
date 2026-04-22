@@ -2,7 +2,7 @@ import { generateHealthcareChatReply } from '../services/openaiChatService.js';
 
 const chatWithOpenAI = async (req, res) => {
   try {
-    const { prompt, patientId } = req.body;
+    const { prompt, patientId, sessionId } = req.body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
       return res.status(400).json({ error: 'Valid prompt is required' });
@@ -11,6 +11,7 @@ const chatWithOpenAI = async (req, res) => {
     const { reply, model, patientContext } = await generateHealthcareChatReply({
       prompt: prompt.trim(),
       patientId,
+      sessionId,
     });
 
     res.json({

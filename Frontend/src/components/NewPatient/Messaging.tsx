@@ -235,17 +235,53 @@ interface Message {
   timestamp: Date;
 }
 
-const Messaging = () => {
-  const patientId = localStorage.getItem('userId');
-  const [messages, setMessages] = useState<Message[]>([
-    
+const CHAT_SESSION_KEY = "healthChatSessionId";
+const CHAT_MESSAGES_KEY = "healthChatMessages";
+
+const getOrCreateChatSessionId = () => {
+  const existingId = sessionStorage.getItem(CHAT_SESSION_KEY);
+
+  if (existingId) {
+    return existingId;
+  }
+
+  const newId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  sessionStorage.setItem(CHAT_SESSION_KEY, newId);
+  return newId;
+};
+
+const getInitialMessages = (): Message[] => {
+  const fallbackMessage: Message[] = [
     {
       id: "1",
       content: "Hello! I can help with appointments and summarize the records already stored for you. I do not diagnose diseases or give treatment plans.",
       sender: 'bot',
       timestamp: new Date()
     }
-  ]);
+  ];
+
+  const cachedMessages = sessionStorage.getItem(CHAT_MESSAGES_KEY);
+
+  if (!cachedMessages) {
+    return fallbackMessage;
+  }
+
+  try {
+    const parsedMessages = JSON.parse(cachedMessages) as Array<Omit<Message, 'timestamp'> & { timestamp: string }>;
+    return parsedMessages.map((message) => ({
+      ...message,
+      timestamp: new Date(message.timestamp),
+    }));
+  } catch (error) {
+    console.error('Failed to parse cached chat messages:', error);
+    return fallbackMessage;
+  }
+};
+
+const Messaging = () => {
+  const patientId = localStorage.getItem('userId');
+  const chatSessionIdRef = useRef<string>(getOrCreateChatSessionId());
+  const [messages, setMessages] = useState<Message[]>(getInitialMessages);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newMessage, setNewMessage] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -269,6 +305,7 @@ const Messaging = () => {
       const res = await axios.post('http://localhost:3000/chat/chat', {
         prompt: userMessage.content,
         patientId,
+        sessionId: chatSessionIdRef.current,
       }, {
         headers: { 'Content-Type': 'application/json' }
       });
@@ -312,6 +349,18 @@ const Messaging = () => {
     }
   }, [messages, isTyping]);
 
+  useEffect(() => {
+    sessionStorage.setItem(
+      CHAT_MESSAGES_KEY,
+      JSON.stringify(
+        messages.map((message) => ({
+          ...message,
+          timestamp: message.timestamp.toISOString(),
+        }))
+      )
+    );
+  }, [messages]);
+
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString('en-US', {
       hour: '2-digit',
@@ -322,10 +371,11 @@ const Messaging = () => {
 
   return (
 
-<div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
+<div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative">
      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
-      <Card className="rounded-2xl shadow-2xl h-[600px] flex flex-col bg-gray-800/30 backdrop-blur-lg border border-gray-700/50">
+      <div className="mx-auto flex w-full max-w-5xl px-4 py-6 md:px-6">
+      <Card className="flex h-[calc(100vh-120px)] min-h-[520px] w-full flex-col rounded-2xl border border-gray-700/50 bg-gray-800/30 shadow-2xl backdrop-blur-lg">
         <CardHeader className="bg-gradient-to-r from-indigo-700 to-purple-800 text-white p-6 rounded-t-2xl flex-shrink-0">
           <CardTitle className="text-2xl font-bold flex items-center gap-3">
             <Bot className="h-7 w-7" />
@@ -333,8 +383,8 @@ const Messaging = () => {
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="flex-1 flex flex-col p-0">
-          <ScrollArea ref={scrollAreaRef} className="flex-1 p-4">
+        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+          <ScrollArea ref={scrollAreaRef} className="min-h-0 flex-1 p-4">
             <div className="space-y-4">
               {messages.map((message) => (
                 <div
@@ -417,6 +467,7 @@ const Messaging = () => {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 };

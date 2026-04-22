@@ -6,7 +6,12 @@ import Parameters from '../Models/parameterss.js';
 import Appointment from '../Models/Appoinments.js';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/responses';
+const DEFAULT_MODEL = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
+const DEFAULT_PROVIDER = (process.env.AI_PROVIDER || '').toLowerCase();
 const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const CHAT_MEMORY_LIMIT = 12;
+const CHAT_MEMORY_TTL_MS = 30 * 60 * 1000;
+const chatSessionCache = new Map();
 
 const buildPatientContext = async (patientId) => {
   if (!patientId) {
@@ -88,6 +93,8 @@ Rules:
 - If information is missing, say that it is not available in the current records.
 - If the user asks for diagnosis, prediction, or treatment, politely refuse and advise them to speak with a licensed clinician.
 - Keep responses concise, supportive, and clear for patients.
+- Return plain text only.
+- Do not use Markdown formatting such as **bold**, bullets with *, headings with #, or tables.
 `.trim();
 
 const buildGeminiPrompt = ({ prompt, patientContext }) => `
@@ -99,6 +106,57 @@ ${JSON.stringify(patientContext || { note: 'No patient context was provided.' },
 User request:
 ${prompt}
 `.trim();
+
+const getChatCacheKey = ({ patientId, sessionId }) => {
+  return `${patientId || 'anonymous'}:${sessionId || 'default'}`;
+};
+
+const pruneExpiredChatSessions = () => {
+  const now = Date.now();
+
+  for (const [key, value] of chatSessionCache.entries()) {
+    if (now - value.updatedAt > CHAT_MEMORY_TTL_MS) {
+      chatSessionCache.delete(key);
+    }
+  }
+};
+
+const getConversationHistory = ({ patientId, sessionId }) => {
+  pruneExpiredChatSessions();
+  const cacheKey = getChatCacheKey({ patientId, sessionId });
+  const cachedSession = chatSessionCache.get(cacheKey);
+
+  if (!cachedSession) {
+    return [];
+  }
+
+  return cachedSession.history;
+};
+
+const saveConversationTurn = ({ patientId, sessionId, prompt, reply }) => {
+  const cacheKey = getChatCacheKey({ patientId, sessionId });
+  const existingHistory = getConversationHistory({ patientId, sessionId });
+  const updatedHistory = [
+    ...existingHistory,
+    { role: 'user', content: prompt },
+    { role: 'assistant', content: reply },
+  ].slice(-CHAT_MEMORY_LIMIT);
+
+  chatSessionCache.set(cacheKey, {
+    history: updatedHistory,
+    updatedAt: Date.now(),
+  });
+};
+
+const buildConversationHistoryText = (history) => {
+  if (!history.length) {
+    return 'No previous chat messages.';
+  }
+
+  return history
+    .map((entry, index) => `${index + 1}. ${entry.role.toUpperCase()}: ${entry.content}`)
+    .join('\n');
+};
 
 const extractOutputText = (responseData) => {
   if (typeof responseData?.output_text === 'string' && responseData.output_text.trim()) {
@@ -200,7 +258,7 @@ const shouldUseGemini = () => {
   return Boolean(process.env.GOOGLE_API_KEY) && !process.env.OPENAI_API_KEY;
 };
 
-const generateWithGemini = async ({ prompt, patientContext }) => {
+const generateWithGemini = async ({ prompt, patientContext, conversationHistory }) => {
   if (!process.env.GOOGLE_API_KEY) {
     throw {
       status: 500,
@@ -214,7 +272,12 @@ const generateWithGemini = async ({ prompt, patientContext }) => {
   try {
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
     const model = genAI.getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
-    const result = await model.generateContent(buildGeminiPrompt({ prompt, patientContext }));
+    const result = await model.generateContent(`
+${buildGeminiPrompt({ prompt, patientContext })}
+
+Previous conversation:
+${buildConversationHistoryText(conversationHistory)}
+`.trim());
     const text = result?.response?.text?.()?.trim();
 
     if (!text) {
@@ -280,8 +343,9 @@ const generateWithOpenAI = async ({ input }) => {
   };
 };
 
-export const generateHealthcareChatReply = async ({ prompt, patientId }) => {
+export const generateHealthcareChatReply = async ({ prompt, patientId, sessionId }) => {
   const patientContext = await buildPatientContext(patientId);
+  const conversationHistory = getConversationHistory({ patientId, sessionId });
   const input = [
     {
       role: 'system',
@@ -301,12 +365,25 @@ export const generateHealthcareChatReply = async ({ prompt, patientId }) => {
         },
         {
           type: 'input_text',
+          text: `Previous conversation:\n${buildConversationHistoryText(conversationHistory)}`,
+        },
+        {
+          type: 'input_text',
           text: `User request:\n${prompt}`,
         },
       ],
     },
   ];
-  const result = await generateWithGemini({ prompt, patientContext })
+  const result = shouldUseGemini()
+    ? await generateWithGemini({ prompt, patientContext, conversationHistory })
+    : await generateWithOpenAI({ input });
+
+  saveConversationTurn({
+    patientId,
+    sessionId,
+    prompt,
+    reply: result.reply,
+  });
 
   return {
     reply: result.reply,
