@@ -236,11 +236,12 @@ interface Message {
 }
 
 const Messaging = () => {
+  const patientId = localStorage.getItem('userId');
   const [messages, setMessages] = useState<Message[]>([
     
     {
       id: "1",
-      content: "Hello! I'm your health assistant. How can I help you today?",
+      content: "Hello! I can help with appointments and summarize the records already stored for you. I do not diagnose diseases or give treatment plans.",
       sender: 'bot',
       timestamp: new Date()
     }
@@ -266,7 +267,8 @@ const Messaging = () => {
 
     try {
       const res = await axios.post('http://localhost:3000/chat/chat', {
-        prompt: userMessage.content
+        prompt: userMessage.content,
+        patientId,
       }, {
         headers: { 'Content-Type': 'application/json' }
       });
@@ -410,7 +412,7 @@ const Messaging = () => {
               </Button>
             </div>
             <p className="text-xs text-gray-400 mt-2 text-center">
-              This is a demo chatbot connected to the Gemini API.
+              This assistant summarizes stored records and appointment data only. It does not diagnose or provide treatment plans.
             </p>
           </div>
         </CardContent>

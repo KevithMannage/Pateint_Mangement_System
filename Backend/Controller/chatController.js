@@ -1,22 +1,33 @@
-import model from '../config/gemini.js';
-const chatWithGemini = async (req, res) => {
+import { generateHealthcareChatReply } from '../services/openaiChatService.js';
+
+const chatWithOpenAI = async (req, res) => {
   try {
-    const { prompt } = req.body;
+    const { prompt, patientId } = req.body;
 
     if (!prompt || typeof prompt !== 'string' || prompt.trim() === '') {
       return res.status(400).json({ error: 'Valid prompt is required' });
     }
 
-    console.log('Received prompt:', prompt);
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
+    const { reply, model, patientContext } = await generateHealthcareChatReply({
+      prompt: prompt.trim(),
+      patientId,
+    });
 
-    console.log('Gemini response:', text);
-    res.json({ success: true, response: text });
+    res.json({
+      success: true,
+      response: reply,
+      model,
+      hasPatientContext: Boolean(patientContext),
+    });
   } catch (error) {
-    console.error('Error in chatWithGemini:', error.message);
-    res.status(500).json({ error: 'Internal server error', details: error.message });
+    console.error('Error in chatWithOpenAI:', error);
+    res.status(error.status || 500).json({
+      error: error.message || 'Internal server error',
+      details: error.details || error.message,
+      code: error.code || '',
+      type: error.type || '',
+    });
   }
 };
-export default chatWithGemini;
+
+export default chatWithOpenAI;
