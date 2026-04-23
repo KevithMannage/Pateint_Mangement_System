@@ -5,6 +5,8 @@ import axios from 'axios';
 import {
   Activity,
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Droplets,
   FileText,
   Heart,
@@ -52,17 +54,21 @@ type PatientParameters = {
   cholesterol_level?: string;
   Pressure_level?: string;
   notes?: string;
+  createdAt?: string;
+  date?: string;
 };
 
 type DoctorPatientResponse = {
   patient: PatientDetails;
   parameters: PatientParameters | null;
+  parameterHistory?: PatientParameters[];
   records: MedicalHistoryRecord[];
 };
 
 type CurrentPatientResponse = {
   user: PatientDetails;
   parameters: PatientParameters | null;
+  parameterHistory?: PatientParameters[];
   records: MedicalHistoryRecord[];
 };
 
@@ -83,6 +89,53 @@ const getProfileImageUrl = (profileImage?: string) => {
   return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
 };
 
+const parseNumericValue = (value?: string) => {
+  if (!value || value === 'undefined') return null;
+  const cleaned = String(value).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
+  if (!cleaned) return null;
+  const parsed = Number(cleaned[0]);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const getTrend = (current?: string, previous?: string) => {
+  const currentValue = parseNumericValue(current);
+  const previousValue = parseNumericValue(previous);
+
+  if (currentValue === null || previousValue === null || previousValue === 0) {
+    return null;
+  }
+
+  const percentage = ((currentValue - previousValue) / previousValue) * 100;
+  if (!Number.isFinite(percentage)) return null;
+
+  const rounded = Math.abs(percentage).toFixed(1);
+
+  if (percentage > 0) {
+    return {
+      direction: 'high' as const,
+      label: `+${rounded}% higher`,
+      color: 'text-rose-300',
+      bg: 'bg-rose-500/15 border-rose-500/30',
+    };
+  }
+
+  if (percentage < 0) {
+    return {
+      direction: 'low' as const,
+      label: `${rounded}% lower`,
+      color: 'text-emerald-300',
+      bg: 'bg-emerald-500/15 border-emerald-500/30',
+    };
+  }
+
+  return {
+    direction: 'same' as const,
+    label: '0.0% change',
+    color: 'text-slate-300',
+    bg: 'bg-slate-500/15 border-slate-500/30',
+  };
+};
+
 interface PatientProfileProps {
   patientId?: string;
 }
@@ -93,7 +146,9 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
   const [error, setError] = useState<string | null>(null);
   const [patient, setPatient] = useState<PatientDetails | null>(null);
   const [parameters, setParameters] = useState<PatientParameters | null>(null);
+  const [parameterHistory, setParameterHistory] = useState<PatientParameters[]>([]);
   const [records, setRecords] = useState<MedicalHistoryRecord[]>([]);
+  const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -129,6 +184,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 
           setPatient(response.data.patient);
           setParameters(response.data.parameters);
+          setParameterHistory(response.data.parameterHistory || []);
           setRecords(response.data.records || []);
         } else {
           const response = await axios.get<CurrentPatientResponse>(
@@ -141,6 +197,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 
           setPatient(response.data.user);
           setParameters(response.data.parameters);
+          setParameterHistory(response.data.parameterHistory || []);
           setRecords(response.data.records || []);
         }
       } catch (err) {
@@ -149,6 +206,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
         setError('Failed to load patient profile.');
         setPatient(null);
         setParameters(null);
+        setParameterHistory([]);
         setRecords([]);
       } finally {
         setLoading(false);
@@ -176,13 +234,52 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
     { icon: Activity, label: 'NIC', value: displayValue(patient?.national_id) },
   ];
 
+  const previousParameters =
+    parameterHistory.length > 1 ? parameterHistory[parameterHistory.length - 2] : null;
+
   const vitals = [
-    { label: 'Weight', value: displayValue(parameters?.weight), unit: '', color: 'from-green-500 to-emerald-600' },
-    { label: 'Height', value: displayValue(parameters?.height), unit: '', color: 'from-blue-500 to-cyan-600' },
-    { label: 'Blood Sugar', value: displayValue(parameters?.blood_sugar), unit: '', color: 'from-purple-500 to-violet-600' },
-    { label: 'Pressure Level', value: displayValue(parameters?.Pressure_level), unit: '', color: 'from-orange-500 to-red-600' },
-    { label: 'Cholesterol', value: displayValue(parameters?.cholesterol_level), unit: '', color: 'from-pink-500 to-rose-600' },
-    { label: 'Notes', value: displayValue(parameters?.notes), unit: '', color: 'from-teal-500 to-cyan-600' },
+    {
+      label: 'Weight',
+      value: displayValue(parameters?.weight),
+      unit: 'kg',
+      color: 'from-green-500 to-emerald-600',
+      trend: getTrend(parameters?.weight, previousParameters?.weight),
+    },
+    {
+      label: 'Height',
+      value: displayValue(parameters?.height),
+      unit: 'cm',
+      color: 'from-blue-500 to-cyan-600',
+      trend: getTrend(parameters?.height, previousParameters?.height),
+    },
+    {
+      label: 'Blood Sugar',
+      value: displayValue(parameters?.blood_sugar),
+      unit: 'mg/dL',
+      color: 'from-purple-500 to-violet-600',
+      trend: getTrend(parameters?.blood_sugar, previousParameters?.blood_sugar),
+    },
+    {
+      label: 'Pressure Level',
+      value: displayValue(parameters?.Pressure_level),
+      unit: 'mmHg',
+      color: 'from-orange-500 to-red-600',
+      trend: getTrend(parameters?.Pressure_level, previousParameters?.Pressure_level),
+    },
+    {
+      label: 'Cholesterol',
+      value: displayValue(parameters?.cholesterol_level),
+      unit: 'mg/dL',
+      color: 'from-pink-500 to-rose-600',
+      trend: getTrend(parameters?.cholesterol_level, previousParameters?.cholesterol_level),
+    },
+    {
+      label: 'Notes',
+      value: displayValue(parameters?.notes),
+      unit: '',
+      color: 'from-teal-500 to-cyan-600',
+      trend: null,
+    },
   ];
 
   return (
@@ -307,7 +404,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                 <div className="flex items-center justify-between">
                   <h2 className="text-2xl lg:text-3xl font-bold text-white">Current Vitals</h2>
                   <div className="text-gray-400 text-sm">
-                    Latest values from database
+                    {parameterHistory.length > 1 ? 'Compared with previous saved record' : 'Latest values from database'}
                   </div>
                 </div>
 
@@ -325,13 +422,36 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                           <div className={`p-3 rounded-xl bg-gradient-to-br ${vital.color} shadow-lg`}>
                             <Heart size={24} className="text-white" />
                           </div>
-                          <span className="text-sm text-gray-400">Latest</span>
+                          {vital.trend ? (
+                            <span className={`rounded-full border px-3 py-1 text-xs font-medium ${vital.trend.color} ${vital.trend.bg}`}>
+                              {vital.trend.label}
+                            </span>
+                          ) : (
+                            <span className="text-sm text-gray-400">Latest</span>
+                          )}
                         </div>
 
                         <h3 className="text-gray-300 text-sm font-medium mb-2">{vital.label}</h3>
                         <div className="flex items-baseline space-x-2">
                           <span className="text-3xl font-bold text-white break-all">{vital.value}</span>
                           {vital.unit && <span className="text-gray-400 text-lg">{vital.unit}</span>}
+                        </div>
+                        <div className="mt-3 text-xs text-gray-400">
+                          {vital.trend
+                            ? `Previous: ${displayValue(
+                                vital.label === 'Weight'
+                                  ? previousParameters?.weight
+                                  : vital.label === 'Height'
+                                    ? previousParameters?.height
+                                    : vital.label === 'Blood Sugar'
+                                      ? previousParameters?.blood_sugar
+                                      : vital.label === 'Pressure Level'
+                                        ? previousParameters?.Pressure_level
+                                        : vital.label === 'Cholesterol'
+                                          ? previousParameters?.cholesterol_level
+                                          : previousParameters?.notes
+                              )}${vital.unit ? ` ${vital.unit}` : ''}`
+                            : 'No previous record to compare'}
                         </div>
                       </div>
                     </motion.div>
@@ -354,79 +474,88 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                     <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-gray-300">
                       {records.length} record{records.length === 1 ? '' : 's'}
                     </div>
+                    <button
+                      onClick={() => setIsHistoryExpanded((current) => !current)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white transition hover:bg-white/15"
+                    >
+                      {isHistoryExpanded ? 'Collapse' : 'Expand'}
+                      {isHistoryExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </button>
                   </div>
                 </div>
 
-                <div className="p-6 lg:p-8 space-y-6">
-                  {records.length > 0 ? (
-                    records
-                      .slice()
-                      .sort((a, b) => {
-                        const ad = a.date ? new Date(a.date).getTime() : 0;
-                        const bd = b.date ? new Date(b.date).getTime() : 0;
-                        return bd - ad;
-                      })
-                      .map((record, index) => (
-                        <motion.div
-                          key={record._id}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ duration: 0.3, delay: 0.1 * index }}
-                          className="bg-white/5 rounded-xl p-6 border border-white/10 hover:bg-white/10 transition"
-                        >
-                          <div className="flex flex-col lg:flex-row lg:justify-between mb-4 gap-4">
-                            <div>
-                              <div className="flex items-center space-x-3 mb-2">
-                                <Calendar size={18} className="text-gray-400" />
-                                <span className="text-white font-semibold text-lg">
-                                  {record.date ? new Date(record.date).toLocaleDateString() : 'N/A'}
-                                </span>
-                                {record.riskLevel && (
-                                  <div className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border border-cyan-500/30 bg-cyan-500/20 text-cyan-300">
-                                    {record.riskLevel}
-                                  </div>
-                                )}
+                {isHistoryExpanded && (
+                  <div className="p-6 lg:p-8 space-y-6">
+                    {records.length > 0 ? (
+                      records
+                        .slice()
+                        .sort((a, b) => {
+                          const ad = a.date ? new Date(a.date).getTime() : 0;
+                          const bd = b.date ? new Date(b.date).getTime() : 0;
+                          return bd - ad;
+                        })
+                        .map((record, index) => (
+                          <motion.div
+                            key={record._id}
+                            initial={{ opacity: 0, x: -20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.3, delay: 0.1 * index }}
+                            className="bg-white/5 rounded-xl p-6 border border-white/10 hover:bg-white/10 transition"
+                          >
+                            <div className="flex flex-col lg:flex-row lg:justify-between mb-4 gap-4">
+                              <div>
+                                <div className="flex items-center space-x-3 mb-2">
+                                  <Calendar size={18} className="text-gray-400" />
+                                  <span className="text-white font-semibold text-lg">
+                                    {record.date ? new Date(record.date).toLocaleDateString() : 'N/A'}
+                                  </span>
+                                  {record.riskLevel && (
+                                    <div className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border border-cyan-500/30 bg-cyan-500/20 text-cyan-300">
+                                      {record.riskLevel}
+                                    </div>
+                                  )}
+                                </div>
+                                <h3 className="text-xl font-bold text-white mb-1">
+                                  {record.identifications || record.chiefComplaint || 'Medical record'}
+                                </h3>
+                                <p className="text-gray-400">
+                                  Treatment: {record.treatmentPlan || 'N/A'}
+                                </p>
                               </div>
-                              <h3 className="text-xl font-bold text-white mb-1">
-                                {record.identifications || record.chiefComplaint || 'Medical record'}
-                              </h3>
-                              <p className="text-gray-400">
-                                Treatment: {record.treatmentPlan || 'N/A'}
-                              </p>
                             </div>
-                          </div>
 
-                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
-                              <div className="flex items-center space-x-2 mb-3">
-                                <FileText size={16} className="text-blue-400" />
-                                <h4 className="text-blue-400 font-semibold">Chief Complaint</h4>
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                              <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <div className="flex items-center space-x-2 mb-3">
+                                  <FileText size={16} className="text-blue-400" />
+                                  <h4 className="text-blue-400 font-semibold">Chief Complaint</h4>
+                                </div>
+                                <p className="text-gray-300 text-sm">{record.chiefComplaint || 'N/A'}</p>
                               </div>
-                              <p className="text-gray-300 text-sm">{record.chiefComplaint || 'N/A'}</p>
-                            </div>
-                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
-                              <div className="flex items-center space-x-2 mb-3">
-                                <Activity size={16} className="text-green-400" />
-                                <h4 className="text-green-400 font-semibold">Prescription</h4>
+                              <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <div className="flex items-center space-x-2 mb-3">
+                                  <Activity size={16} className="text-green-400" />
+                                  <h4 className="text-green-400 font-semibold">Prescription</h4>
+                                </div>
+                                <p className="text-gray-300 text-sm">{record.prescriptions || 'N/A'}</p>
                               </div>
-                              <p className="text-gray-300 text-sm">{record.prescriptions || 'N/A'}</p>
-                            </div>
-                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
-                              <div className="flex items-center space-x-2 mb-3">
-                                <FileText size={16} className="text-purple-400" />
-                                <h4 className="text-purple-400 font-semibold">Notes</h4>
+                              <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                                <div className="flex items-center space-x-2 mb-3">
+                                  <FileText size={16} className="text-purple-400" />
+                                  <h4 className="text-purple-400 font-semibold">Notes</h4>
+                                </div>
+                                <p className="text-gray-300 text-sm">{record.notes || 'N/A'}</p>
                               </div>
-                              <p className="text-gray-300 text-sm">{record.notes || 'N/A'}</p>
                             </div>
-                          </div>
-                        </motion.div>
-                      ))
-                  ) : (
-                    <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
-                      No medical history records found.
-                    </div>
-                  )}
-                </div>
+                          </motion.div>
+                        ))
+                    ) : (
+                      <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
+                        No medical history records found.
+                      </div>
+                    )}
+                  </div>
+                )}
               </motion.div>
             </>
           ) : null}
