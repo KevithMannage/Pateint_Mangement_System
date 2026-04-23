@@ -670,23 +670,13 @@ export const refreshToken = (req, res) => {
 };
 export const searchPatient = async (req, res) => {
   try {
-    const doctorId = String(req.user?.userId || "");
     const { id } = req.query;
 
     if (!id) {
       return res.status(400).json({ error: "Search value is required." });
     }
 
-    // 1. Get allowed patients (only those with valid appointments)
-    const appointmentPatientIds = await Appointment.distinct("patientId", {
-      doctorId,
-      status: { $in: ["CONFIRMED", "COMPLETED"] },
-    });
-    console.log("Allowed patient IDs for doctor:", appointmentPatientIds);
-
-    // 2. Search inside allowed patients
     const patients = await Patient.find({
-      _id: { $in: appointmentPatientIds },
       $or: [
         { national_id: { $regex: id, $options: "i" } },
         { fullname: { $regex: id, $options: "i" } },
@@ -706,7 +696,6 @@ export const searchPatient = async (req, res) => {
 
 export const getinformationpatient = async (req, res) => {
   try {
-    const doctorId = String(req.user?.userId || '');
     const { id } = req.query;
 
     if (!id) {
@@ -721,35 +710,11 @@ export const getinformationpatient = async (req, res) => {
       return res.status(404).json({ message: 'No patient found.' });
     }
 
-    const appointment = await Appointment.findOne({
-      patientId: String(patient._id),
-      doctorId,
-      status: { $in: ['CONFIRMED', 'COMPLETED'] },
-    }).sort({ date: -1 }).lean();
-
-    if (!appointment) {
-      return res.status(403).json({ message: 'You can only view/update patients who have a confirmed appointment with you.' });
-    }
-
     const parameterHistory = await Parameters.find({ patient_id: String(patient._id) })
       .sort({ createdAt: 1, date: 1, _id: 1 })
       .lean();
     const parameters = parameterHistory.length > 0 ? parameterHistory[parameterHistory.length - 1] : null;
     const records = await Medical.find({ patient_id: String(patient._id) }).lean();
-
-    // Record an on-chain VIEW audit log (best-effort; do not block UI if Fabric is down)
-    try {
-      const { orgConfig, mspId } = resolveOrg(req);
-      const reason = 'VIEW_PATIENT_PROFILE';
-      await submitTx(orgConfig, 'logAccess', String(appointment.appointmentId), doctorId, reason);
-
-      await Appointment.findOneAndUpdate(
-        { appointmentId: String(appointment.appointmentId) },
-        { $push: { accessLog: { accessorId: doctorId, accessorMSP: mspId, reason, accessedAt: new Date() } } }
-      );
-    } catch (err) {
-      console.warn('[fabric] logAccess failed:', err?.message || err);
-    }
 
     return res.json({
       message: "User profile with parameter details and medical records",

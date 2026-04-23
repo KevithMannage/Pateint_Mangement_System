@@ -1,11 +1,87 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import axios from 'axios';
+import {
+  Activity,
+  Calendar,
+  Droplets,
+  FileText,
+  Heart,
+  Mail,
+  MapPin,
+  Phone,
+  User,
+} from 'lucide-react';
 
-import PatientHeader from '../components/PatientProfile/PatientHeader';
-import VitalsGrid from '../components/PatientProfile/VitalsGrid';
-import PatientHistory from '../components/PatientProfile/PatientHistory';
 import BackgroundDecorations from '../components/PatientProfile/BackgroundDecorations';
 import DashboardNavbar from '../components/DashboardNavbar';
+
+type PatientDetails = {
+  _id: string;
+  fullname: string;
+  email?: string;
+  phone?: string;
+  national_id?: string;
+  age?: string;
+  bloodgroup?: string;
+  address?: string;
+  sex?: string;
+  profileImage?: string;
+  role?: string;
+  createdAt?: string;
+};
+
+type MedicalHistoryRecord = {
+  _id: string;
+  date?: string;
+  identifications?: string;
+  prescriptions?: string;
+  notes?: string;
+  chiefComplaint?: string;
+  treatmentPlan?: string;
+  chronicDiseases?: string[];
+  allergies?: string[];
+  riskLevel?: string;
+};
+
+type PatientParameters = {
+  weight?: string;
+  height?: string;
+  blood_sugar?: string;
+  cholesterol_level?: string;
+  Pressure_level?: string;
+  notes?: string;
+};
+
+type DoctorPatientResponse = {
+  patient: PatientDetails;
+  parameters: PatientParameters | null;
+  records: MedicalHistoryRecord[];
+};
+
+type CurrentPatientResponse = {
+  user: PatientDetails;
+  parameters: PatientParameters | null;
+  records: MedicalHistoryRecord[];
+};
+
+const displayValue = (value?: string) => {
+  if (!value || value === 'undefined') return 'N/A';
+  return value;
+};
+
+const isCanceledRequest = (err: unknown) => {
+  if (axios.isAxiosError(err)) return err.code === 'ERR_CANCELED';
+  return err instanceof Error && err.name === 'CanceledError';
+};
+
+const getProfileImageUrl = (profileImage?: string) => {
+  if (!profileImage || profileImage === 'undefined') return '';
+  if (profileImage.startsWith('data:image')) return profileImage;
+  if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
+  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+};
 
 interface PatientProfileProps {
   patientId?: string;
@@ -13,38 +89,347 @@ interface PatientProfileProps {
 
 const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [userRole] = useState<'patient' | 'doctor' | 'admin'>('doctor'); // Simulated role
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [patient, setPatient] = useState<PatientDetails | null>(null);
+  const [parameters, setParameters] = useState<PatientParameters | null>(null);
+  const [records, setRecords] = useState<MedicalHistoryRecord[]>([]);
 
-  // TODO: Use patientId to fetch specific patient data when backend is ready
-  console.log('Patient ID:', patientId);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const params = useParams();
+
+  const nationalId = useMemo(() => {
+    const query = new URLSearchParams(location.search);
+    const queryId = query.get('national_id') || query.get('id') || patientId || params.patientId || '';
+    return queryId.trim();
+  }, [location.search, patientId, params.patientId]);
+
+  const isDoctorView = useMemo(() => Boolean(nationalId), [nationalId]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchProfile = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const token = localStorage.getItem('accessToken');
+        const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+        if (isDoctorView) {
+          const response = await axios.get<DoctorPatientResponse>(
+            `http://localhost:3000/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
+            {
+              signal: controller.signal,
+              headers,
+            }
+          );
+
+          setPatient(response.data.patient);
+          setParameters(response.data.parameters);
+          setRecords(response.data.records || []);
+        } else {
+          const response = await axios.get<CurrentPatientResponse>(
+            'http://localhost:3000/patient/getinformation',
+            {
+              signal: controller.signal,
+              headers,
+            }
+          );
+
+          setPatient(response.data.user);
+          setParameters(response.data.parameters);
+          setRecords(response.data.records || []);
+        }
+      } catch (err) {
+        if (isCanceledRequest(err)) return;
+        console.error(err);
+        setError('Failed to load patient profile.');
+        setPatient(null);
+        setParameters(null);
+        setRecords([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    void fetchProfile();
+    return () => controller.abort();
+  }, [isDoctorView, nationalId]);
+
+  const profileImageUrl = getProfileImageUrl(patient?.profileImage);
+
+  const infoCards = [
+    { icon: User, label: 'Gender', value: displayValue(patient?.sex) },
+    { icon: Calendar, label: 'Age', value: displayValue(patient?.age) },
+    { icon: Phone, label: 'Phone', value: displayValue(patient?.phone) },
+    { icon: Droplets, label: 'Blood Group', value: displayValue(patient?.bloodgroup) },
+    { icon: Mail, label: 'Email', value: displayValue(patient?.email) },
+    { icon: MapPin, label: 'Address', value: displayValue(patient?.address) },
+    {
+      icon: Calendar,
+      label: 'Registered',
+      value: patient?.createdAt ? new Date(patient.createdAt).toLocaleDateString() : 'N/A',
+    },
+    { icon: Activity, label: 'NIC', value: displayValue(patient?.national_id) },
+  ];
+
+  const vitals = [
+    { label: 'Weight', value: displayValue(parameters?.weight), unit: '', color: 'from-green-500 to-emerald-600' },
+    { label: 'Height', value: displayValue(parameters?.height), unit: '', color: 'from-blue-500 to-cyan-600' },
+    { label: 'Blood Sugar', value: displayValue(parameters?.blood_sugar), unit: '', color: 'from-purple-500 to-violet-600' },
+    { label: 'Pressure Level', value: displayValue(parameters?.Pressure_level), unit: '', color: 'from-orange-500 to-red-600' },
+    { label: 'Cholesterol', value: displayValue(parameters?.cholesterol_level), unit: '', color: 'from-pink-500 to-rose-600' },
+    { label: 'Notes', value: displayValue(parameters?.notes), unit: '', color: 'from-teal-500 to-cyan-600' },
+  ];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
       <BackgroundDecorations />
-      {/* Custom Dashboard Navigation Bar */}
-       <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
-      {/* Main Content */}
-      <main className="flex-1 p-4 lg:p-8">
+      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+
+      <main className="flex-1 p-4 lg:p-8 relative z-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
           className="max-w-7xl mx-auto space-y-8"
         >
-          {/* Page Title */}
-          <div className="mb-8">
-            <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">Patient Profile</h1>
-            <p className="text-gray-400 text-lg">Comprehensive medical information and records</p>
+          <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">Patient Profile</h1>
+              <p className="text-gray-400 text-lg">Comprehensive medical information and records</p>
+            </div>
+
+            {isDoctorView && (
+              <div className="flex gap-3">
+                <button
+                  onClick={() => navigate('/addpatient')}
+                  className="rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-white transition hover:bg-white/15"
+                >
+                  Back to Search
+                </button>
+                <button
+                  onClick={() => navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}&mode=add-data`)}
+                  className="rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-5 py-3 font-medium text-cyan-200 transition hover:bg-cyan-400/30"
+                >
+                  Add Data
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Patient Header Card */}
-          <PatientHeader userRole="doctor" />
+          {loading ? (
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-8 text-white backdrop-blur-xl">
+              Loading patient profile...
+            </div>
+          ) : error ? (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-8 text-red-200 backdrop-blur-xl">
+              {error}
+            </div>
+          ) : patient ? (
+            <>
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5 }}
+                className="bg-white/10 backdrop-blur-xl rounded-2xl p-8 border border-white/20 shadow-2xl relative overflow-hidden"
+              >
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-500/5 to-purple-500/5 rounded-2xl"></div>
 
-          {/* Vitals Grid */}
-          <VitalsGrid />
+                <div className="relative z-10">
+                  <div className="flex flex-col lg:flex-row lg:items-start lg:space-x-8 mb-8">
+                    <div className="flex justify-center lg:justify-start mb-6 lg:mb-0">
+                      <div className="relative">
+                        {profileImageUrl ? (
+                          <img
+                            src={profileImageUrl}
+                            alt={patient.fullname}
+                            className="w-24 h-24 lg:w-32 lg:h-32 rounded-2xl object-cover border-4 border-white/20 shadow-xl"
+                          />
+                        ) : (
+                          <div className="w-24 h-24 lg:w-32 lg:h-32 rounded-2xl border-4 border-white/20 shadow-xl bg-gradient-to-br from-cyan-500/40 to-blue-600/40 flex items-center justify-center">
+                            <User className="w-10 h-10 lg:w-14 lg:h-14 text-white" />
+                          </div>
+                        )}
+                        <div className="absolute -bottom-2 -right-2 rounded-full border-4 border-white/20 bg-green-500 px-3 py-1 text-xs font-semibold text-white">
+                          Active
+                        </div>
+                      </div>
+                    </div>
 
-          {/* Patient History */}
-          <PatientHistory />
+                    <div className="text-center lg:text-left flex-1">
+                      <h2 className="text-3xl lg:text-4xl font-bold text-white mb-2">{patient.fullname}</h2>
+                      <div className="flex items-center justify-center lg:justify-start space-x-2 text-gray-300 mb-4">
+                        <Mail size={18} />
+                        <span className="text-lg">{displayValue(patient.email)}</span>
+                      </div>
+                      <div className="inline-flex items-center px-4 py-2 bg-green-500/20 text-green-400 rounded-full border border-green-500/30">
+                        <Activity size={16} className="mr-2" />
+                        <span className="font-medium">Active Patient</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {infoCards.map((item, index) => {
+                      const Icon = item.icon;
+                      return (
+                        <motion.div
+                          key={item.label}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.1 * index }}
+                          className="bg-white/5 rounded-xl p-4 border border-white/10 hover:bg-white/10 transition-all duration-200"
+                        >
+                          <div className="flex items-center space-x-3 mb-2">
+                            <div className="p-2 bg-white/10 rounded-lg">
+                              <Icon size={16} className="text-gray-300" />
+                            </div>
+                            <span className="text-gray-400 text-sm font-medium">{item.label}</span>
+                          </div>
+                          <p className="font-semibold text-lg text-white break-words">{item.value}</p>
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.2 }}
+                className="space-y-6"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl lg:text-3xl font-bold text-white">Current Vitals</h2>
+                  <div className="text-gray-400 text-sm">
+                    Latest values from database
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {vitals.map((vital, index) => (
+                    <motion.div
+                      key={vital.label}
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.3, delay: 0.1 * index }}
+                      className="relative group"
+                    >
+                      <div className="bg-white/10 backdrop-blur-xl rounded-2xl p-6 border border-white/20 hover:border-white/30 transition-all duration-300 shadow-xl hover:shadow-2xl">
+                        <div className="flex items-center justify-between mb-4">
+                          <div className={`p-3 rounded-xl bg-gradient-to-br ${vital.color} shadow-lg`}>
+                            <Heart size={24} className="text-white" />
+                          </div>
+                          <span className="text-sm text-gray-400">Latest</span>
+                        </div>
+
+                        <h3 className="text-gray-300 text-sm font-medium mb-2">{vital.label}</h3>
+                        <div className="flex items-baseline space-x-2">
+                          <span className="text-3xl font-bold text-white break-all">{vital.value}</span>
+                          {vital.unit && <span className="text-gray-400 text-lg">{vital.unit}</span>}
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.4 }}
+                className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
+              >
+                <div className="p-6 lg:p-8 border-b border-white/10">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2">Medical History</h2>
+                      <p className="text-gray-400">Complete record of patient visits and treatments</p>
+                    </div>
+                    <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-gray-300">
+                      {records.length} record{records.length === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 lg:p-8 space-y-6">
+                  {records.length > 0 ? (
+                    records
+                      .slice()
+                      .sort((a, b) => {
+                        const ad = a.date ? new Date(a.date).getTime() : 0;
+                        const bd = b.date ? new Date(b.date).getTime() : 0;
+                        return bd - ad;
+                      })
+                      .map((record, index) => (
+                        <motion.div
+                          key={record._id}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ duration: 0.3, delay: 0.1 * index }}
+                          className="bg-white/5 rounded-xl p-6 border border-white/10 hover:bg-white/10 transition"
+                        >
+                          <div className="flex flex-col lg:flex-row lg:justify-between mb-4 gap-4">
+                            <div>
+                              <div className="flex items-center space-x-3 mb-2">
+                                <Calendar size={18} className="text-gray-400" />
+                                <span className="text-white font-semibold text-lg">
+                                  {record.date ? new Date(record.date).toLocaleDateString() : 'N/A'}
+                                </span>
+                                {record.riskLevel && (
+                                  <div className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium border border-cyan-500/30 bg-cyan-500/20 text-cyan-300">
+                                    {record.riskLevel}
+                                  </div>
+                                )}
+                              </div>
+                              <h3 className="text-xl font-bold text-white mb-1">
+                                {record.identifications || record.chiefComplaint || 'Medical record'}
+                              </h3>
+                              <p className="text-gray-400">
+                                Treatment: {record.treatmentPlan || 'N/A'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                              <div className="flex items-center space-x-2 mb-3">
+                                <FileText size={16} className="text-blue-400" />
+                                <h4 className="text-blue-400 font-semibold">Chief Complaint</h4>
+                              </div>
+                              <p className="text-gray-300 text-sm">{record.chiefComplaint || 'N/A'}</p>
+                            </div>
+                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                              <div className="flex items-center space-x-2 mb-3">
+                                <Activity size={16} className="text-green-400" />
+                                <h4 className="text-green-400 font-semibold">Prescription</h4>
+                              </div>
+                              <p className="text-gray-300 text-sm">{record.prescriptions || 'N/A'}</p>
+                            </div>
+                            <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                              <div className="flex items-center space-x-2 mb-3">
+                                <FileText size={16} className="text-purple-400" />
+                                <h4 className="text-purple-400 font-semibold">Notes</h4>
+                              </div>
+                              <p className="text-gray-300 text-sm">{record.notes || 'N/A'}</p>
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
+                  ) : (
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
+                      No medical history records found.
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </>
+          ) : null}
         </motion.div>
       </main>
     </div>

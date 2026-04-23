@@ -84,11 +84,16 @@ export default function DoctorPatientMedicalHistory() {
     const v = query.get('national_id') || query.get('id') || '';
     return v.trim();
   }, [query]);
+  const requestedMode = useMemo(
+    () => (query.get('mode') === 'add-data' ? 'add-data' : 'view'),
+    [query]
+  );
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeMode, setActiveMode] = useState<'view' | 'add-data'>(requestedMode);
 
   const [data, setData] = useState<DoctorPatientInfoResponse | null>(null);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
@@ -181,6 +186,10 @@ export default function DoctorPatientMedicalHistory() {
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nationalId]);
+
+  useEffect(() => {
+    setActiveMode(requestedMode);
+  }, [requestedMode, nationalId]);
 
   const onEditRecord = (r: MedicalHistoryRecord) => {
     setEditingHistoryId(r._id);
@@ -309,6 +318,35 @@ export default function DoctorPatientMedicalHistory() {
             </Button>
           </Box>
 
+          <Box sx={{ display: 'flex', gap: 1.5, mt: 3, flexWrap: 'wrap' }}>
+            <Button
+              variant={activeMode === 'view' ? 'contained' : 'outlined'}
+              onClick={() => setActiveMode('view')}
+              sx={{
+                fontWeight: 800,
+                borderRadius: 2,
+                borderColor: '#00eaff',
+                color: activeMode === 'view' ? '#04131a' : '#00eaff',
+                background: activeMode === 'view' ? '#00eaff' : 'transparent',
+              }}
+            >
+              View
+            </Button>
+            <Button
+              variant={activeMode === 'add-data' ? 'contained' : 'outlined'}
+              onClick={() => setActiveMode('add-data')}
+              sx={{
+                fontWeight: 800,
+                borderRadius: 2,
+                borderColor: '#00ffb7',
+                color: activeMode === 'add-data' ? '#04131a' : '#00ffb7',
+                background: activeMode === 'add-data' ? '#00ffb7' : 'transparent',
+              }}
+            >
+              Add Data
+            </Button>
+          </Box>
+
           {error && (
             <Typography color="error" mt={2}>
               {error}
@@ -384,16 +422,18 @@ export default function DoctorPatientMedicalHistory() {
                                 Notes: {r.notes}
                               </Typography>
                             )}
-                            <Box sx={{ mt: 1.2, display: 'flex', gap: 1 }}>
-                              <Button
-                                variant="contained"
-                                color="info"
-                                onClick={() => onEditRecord(r)}
-                                sx={{ fontWeight: 900, borderRadius: 2 }}
-                              >
-                                Edit
-                              </Button>
-                            </Box>
+                            {activeMode === 'add-data' && (
+                              <Box sx={{ mt: 1.2, display: 'flex', gap: 1 }}>
+                                <Button
+                                  variant="contained"
+                                  color="info"
+                                  onClick={() => onEditRecord(r)}
+                                  sx={{ fontWeight: 900, borderRadius: 2 }}
+                                >
+                                  Edit
+                                </Button>
+                              </Box>
+                            )}
                           </Paper>
                         ))
                     ) : (
@@ -404,205 +444,251 @@ export default function DoctorPatientMedicalHistory() {
               )}
             </Paper>
 
-            <Paper
-              elevation={4}
-              sx={{
-                borderRadius: 4,
-                p: 3,
-                background: 'rgba(0, 60, 40, 0.85)',
-                border: '1.5px solid #00ffb7',
-                boxShadow: '0 2px 12px #00ffb733',
-              }}
-            >
-              <Typography variant="h6" color="#00ffb7" fontWeight={900} mb={2}>
-                {editingHistoryId ? 'Update Medical History' : 'Add Medical History'}
-              </Typography>
+            {activeMode === 'view' ? (
+              <Paper
+                elevation={4}
+                sx={{
+                  borderRadius: 4,
+                  p: 3,
+                  background: 'rgba(40, 20, 70, 0.85)',
+                  border: '1.5px solid #a78bfa',
+                  boxShadow: '0 2px 12px #a78bfa33',
+                }}
+              >
+                <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
+                  Patient Analytics / Vitals
+                </Typography>
 
-              <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
-                <TextField
-                  label="Diagnosis / Identifications"
-                  value={form.identifications}
-                  onChange={(e) => setForm((f) => ({ ...f, identifications: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Chief Complaint"
-                  value={form.chiefComplaint}
-                  onChange={(e) => setForm((f) => ({ ...f, chiefComplaint: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Prescriptions"
-                  value={form.prescriptions}
-                  onChange={(e) => setForm((f) => ({ ...f, prescriptions: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Treatment Plan"
-                  value={form.treatmentPlan}
-                  onChange={(e) => setForm((f) => ({ ...f, treatmentPlan: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Notes"
-                  value={form.notes}
-                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Risk Level (LOW/MEDIUM/HIGH/CRITICAL)"
-                  value={form.riskLevel}
-                  onChange={(e) => setForm((f) => ({ ...f, riskLevel: parseRiskLevel(e.target.value) }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Follow Up Date"
-                  type="date"
-                  value={form.followUpDate}
-                  onChange={(e) => setForm((f) => ({ ...f, followUpDate: e.target.value }))}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Chronic Diseases (comma separated)"
-                  value={form.chronicDiseases}
-                  onChange={(e) => setForm((f) => ({ ...f, chronicDiseases: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-                <TextField
-                  label="Allergies (comma separated)"
-                  value={form.allergies}
-                  onChange={(e) => setForm((f) => ({ ...f, allergies: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                  InputLabelProps={{ style: { color: '#00eaff' } }}
-                />
-              </Box>
-
-              <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                <Button
-                  variant="contained"
-                  color="success"
-                  onClick={onSubmit}
-                  disabled={saving}
-                  sx={{ fontWeight: 900, borderRadius: 2 }}
-                  startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Weight</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.weight || 'N/A'}</Typography>
+                  </Paper>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Height</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.height || 'N/A'}</Typography>
+                  </Paper>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Blood Sugar</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.blood_sugar || 'N/A'}</Typography>
+                  </Paper>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Cholesterol</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.cholesterol_level || 'N/A'}</Typography>
+                  </Paper>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Pressure Level</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.Pressure_level || 'N/A'}</Typography>
+                  </Paper>
+                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
+                    <Typography variant="body2" color="#c4b5fd">Notes</Typography>
+                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.notes || 'N/A'}</Typography>
+                  </Paper>
+                </Box>
+              </Paper>
+            ) : (
+              <>
+                <Paper
+                  elevation={4}
+                  sx={{
+                    borderRadius: 4,
+                    p: 3,
+                    background: 'rgba(0, 60, 40, 0.85)',
+                    border: '1.5px solid #00ffb7',
+                    boxShadow: '0 2px 12px #00ffb733',
+                  }}
                 >
-                  {saving ? 'Saving...' : editingHistoryId ? 'Update' : 'Save'}
-                </Button>
+                  <Typography variant="h6" color="#00ffb7" fontWeight={900} mb={2}>
+                    {editingHistoryId ? 'Update Medical History' : 'Add Medical History'}
+                  </Typography>
 
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  onClick={resetForm}
-                  disabled={saving}
-                  sx={{ fontWeight: 900, borderRadius: 2 }}
+                  <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
+                    <TextField
+                      label="Diagnosis / Identifications"
+                      value={form.identifications}
+                      onChange={(e) => setForm((f) => ({ ...f, identifications: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Chief Complaint"
+                      value={form.chiefComplaint}
+                      onChange={(e) => setForm((f) => ({ ...f, chiefComplaint: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Prescriptions"
+                      value={form.prescriptions}
+                      onChange={(e) => setForm((f) => ({ ...f, prescriptions: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Treatment Plan"
+                      value={form.treatmentPlan}
+                      onChange={(e) => setForm((f) => ({ ...f, treatmentPlan: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Notes"
+                      value={form.notes}
+                      onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                      fullWidth
+                      multiline
+                      minRows={2}
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Risk Level (LOW/MEDIUM/HIGH/CRITICAL)"
+                      value={form.riskLevel}
+                      onChange={(e) => setForm((f) => ({ ...f, riskLevel: parseRiskLevel(e.target.value) }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Follow Up Date"
+                      type="date"
+                      value={form.followUpDate}
+                      onChange={(e) => setForm((f) => ({ ...f, followUpDate: e.target.value }))}
+                      InputLabelProps={{ shrink: true }}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Chronic Diseases (comma separated)"
+                      value={form.chronicDiseases}
+                      onChange={(e) => setForm((f) => ({ ...f, chronicDiseases: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                    <TextField
+                      label="Allergies (comma separated)"
+                      value={form.allergies}
+                      onChange={(e) => setForm((f) => ({ ...f, allergies: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                    />
+                  </Box>
+
+                  <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+                    <Button
+                      variant="contained"
+                      color="success"
+                      onClick={onSubmit}
+                      disabled={saving}
+                      sx={{ fontWeight: 900, borderRadius: 2 }}
+                      startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                    >
+                      {saving ? 'Saving...' : editingHistoryId ? 'Update' : 'Save'}
+                    </Button>
+
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      onClick={resetForm}
+                      disabled={saving}
+                      sx={{ fontWeight: 900, borderRadius: 2 }}
+                    >
+                      Clear
+                    </Button>
+                  </Box>
+                </Paper>
+
+                <Paper
+                  elevation={4}
+                  sx={{
+                    borderRadius: 4,
+                    p: 3,
+                    background: 'rgba(40, 20, 70, 0.85)',
+                    border: '1.5px solid #a78bfa',
+                    boxShadow: '0 2px 12px #a78bfa33',
+                  }}
                 >
-                  Clear
-                </Button>
-              </Box>
-            </Paper>
+                  <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
+                    Patient Analytics / Vitals
+                  </Typography>
 
-            <Paper
-              elevation={4}
-              sx={{
-                borderRadius: 4,
-                p: 3,
-                background: 'rgba(40, 20, 70, 0.85)',
-                border: '1.5px solid #a78bfa',
-                boxShadow: '0 2px 12px #a78bfa33',
-              }}
-            >
-              <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
-                Patient Analytics / Vitals
-              </Typography>
+                  <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
+                    <TextField
+                      label="Weight"
+                      value={analyticsForm.weight}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, weight: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Height"
+                      value={analyticsForm.height}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, height: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Blood Sugar"
+                      value={analyticsForm.blood_sugar}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, blood_sugar: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Cholesterol Level"
+                      value={analyticsForm.cholesterol_level}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, cholesterol_level: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Pressure Level"
+                      value={analyticsForm.Pressure_level}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, Pressure_level: e.target.value }))}
+                      fullWidth
+                      sx={darkTextFieldSx}
+                    />
+                    <TextField
+                      label="Analytics Notes"
+                      value={analyticsForm.notes}
+                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, notes: e.target.value }))}
+                      fullWidth
+                      multiline
+                      minRows={2}
+                      sx={darkTextFieldSx}
+                    />
+                  </Box>
 
-              <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
-                <TextField
-                  label="Weight"
-                  value={analyticsForm.weight}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, weight: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Height"
-                  value={analyticsForm.height}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, height: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Blood Sugar"
-                  value={analyticsForm.blood_sugar}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, blood_sugar: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Cholesterol Level"
-                  value={analyticsForm.cholesterol_level}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, cholesterol_level: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Pressure Level"
-                  value={analyticsForm.Pressure_level}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, Pressure_level: e.target.value }))}
-                  fullWidth
-                  sx={darkTextFieldSx}
-                />
-                <TextField
-                  label="Analytics Notes"
-                  value={analyticsForm.notes}
-                  onChange={(e) => setAnalyticsForm((f) => ({ ...f, notes: e.target.value }))}
-                  fullWidth
-                  multiline
-                  minRows={2}
-                  sx={darkTextFieldSx}
-                />
-              </Box>
+                  <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
+                    <Button
+                      variant="contained"
+                      onClick={onSaveAnalytics}
+                      disabled={saving}
+                      sx={{ fontWeight: 900, borderRadius: 2, background: '#8b5cf6' }}
+                      startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
+                    >
+                      {saving ? 'Saving...' : 'Save Analytics'}
+                    </Button>
 
-              <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                <Button
-                  variant="contained"
-                  onClick={onSaveAnalytics}
-                  disabled={saving}
-                  sx={{ fontWeight: 900, borderRadius: 2, background: '#8b5cf6' }}
-                  startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
-                >
-                  {saving ? 'Saving...' : 'Save Analytics'}
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  onClick={resetAnalyticsForm}
-                  disabled={saving}
-                  sx={{ fontWeight: 900, borderRadius: 2 }}
-                >
-                  Reset Analytics
-                </Button>
-              </Box>
-            </Paper>
+                    <Button
+                      variant="outlined"
+                      color="inherit"
+                      onClick={resetAnalyticsForm}
+                      disabled={saving}
+                      sx={{ fontWeight: 900, borderRadius: 2 }}
+                    >
+                      Reset Analytics
+                    </Button>
+                  </Box>
+                </Paper>
+              </>
+            )}
           </Box>
         </Paper>
       </Box>

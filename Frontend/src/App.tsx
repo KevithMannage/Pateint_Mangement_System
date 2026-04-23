@@ -8,8 +8,8 @@ import DoctorSignup from './pages/DoctorSignup'
 import PatientSignup from './pages/PatientSignup'
 import ForgetPassword from './pages/FogetPassword'
 import ResetPassword from './pages/ResetPassword'
+import PatientProfilePage from './pages/dummy'
 // import Dashboard from './pages/Dashboard'
-import PatientProfilePage from './pages/PatientProfile'
 import Homepage from './pages/Homepage'
 import PatientProfile from './pages/PatientProfile';
 import SignupPatient from './pages/SignupPatient'
@@ -36,6 +36,8 @@ function App() {
       <Routes>
         
         <Route path="/" element={<Homepage />} />
+        <Route path="/dummy" element={<PatientProfilePage />} />
+
         <Route path="/records" element={<AddRecordForm/>} />
         {/* Define other routes here */}
         <Route path="/login" element={<DoctorLogin />} />
@@ -54,8 +56,6 @@ function App() {
         <Route path="/nurse/dashboard" element={<NurseDashboard />} />
         <Route path="/addreports" element={<NursePatientSearch />} />
         <Route path="/nurse/patient" element={<NursePatientProfile />} />
-        <Route path="/patient-profile" element={<PatientProfilePage />} />
-        <Route path="/patient-profile/:patientId" element={<PatientProfilePage />} />
         <Route path="/patient-profile" element={<PatientProfile />} />
         <Route path="/patient-profile/:patientId" element={<PatientProfile />} />
         <Route path="/signup-patient" element={<SignupPatient />} />
@@ -64,6 +64,7 @@ function App() {
         <Route path="/new-patient" element={<NewPatient />} />
         <Route path="/medical-record/:id" element={<MedicalRecordDetail />} />
         <Route path="/addpatient" element={<AddPatient />} />
+        <Route path="/doctor/patient-profile" element={<PatientProfile />} />
         <Route path="/doctor/patient" element={<DoctorPatientMedicalHistory />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/medicalhistory" element={<MedicalHistory/>}/>
