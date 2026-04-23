@@ -8,7 +8,6 @@ import DoctorSignup from './pages/DoctorSignup'
 import PatientSignup from './pages/PatientSignup'
 import ForgetPassword from './pages/FogetPassword'
 import ResetPassword from './pages/ResetPassword'
-import PatientProfilePage from './pages/dummy'
 // import Dashboard from './pages/Dashboard'
 import Homepage from './pages/Homepage'
 import PatientProfile from './pages/PatientProfile';
@@ -36,10 +35,7 @@ function App() {
       <Routes>
         
         <Route path="/" element={<Homepage />} />
-        <Route path="/dummy" element={<PatientProfilePage />} />
-
         <Route path="/records" element={<AddRecordForm/>} />
-        {/* Define other routes here */}
         <Route path="/login" element={<DoctorLogin />} />
         <Route path="/doctor/login" element={<DoctorLogin />} />
         <Route path="/patient/login" element={<PatientLogin />} />
