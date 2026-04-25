@@ -12,7 +12,6 @@ import ResetPassword from './pages/ResetPassword'
 import Homepage from './pages/Homepage'
 import PatientProfile from './pages/PatientProfile';
 import SignupPatient from './pages/SignupPatient'
-import AddRecordForm from './pages/record';
 import Appointment from './pages/Appointment';
 import NewPatient from './pages/NewPatient';
 import Dashboardnew from './pages/Dashboardnew';
@@ -35,7 +34,6 @@ function App() {
       <Routes>
         
         <Route path="/" element={<Homepage />} />
-        <Route path="/records" element={<AddRecordForm/>} />
         <Route path="/login" element={<DoctorLogin />} />
         <Route path="/doctor/login" element={<DoctorLogin />} />
         <Route path="/patient/login" element={<PatientLogin />} />

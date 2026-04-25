@@ -6,7 +6,6 @@ import HealthcareConnections from "../components/NewPatient/HealthcareConnection
 import Analytics from "../components/NewPatient/Analytics";
 import Messaging from "../components/NewPatient/Messaging";
 import BackgroundDecorations from "../components/PatientProfile/BackgroundDecorations";
-import Records from "./record";
 import DashboardNavbar from '../components/Patientnavbar';
 // Removed unused lucide-react icons (Heart, Shield, MessageCircle) for cleanliness
 
