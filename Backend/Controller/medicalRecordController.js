@@ -324,6 +324,29 @@ export const getEmergencyRecords = async (req, res) => {
   }
 };
 
+export const viewEmergencyPatientRecords = async (req, res) => {
+  try {
+    const { patientId, doctorId, reason } = req.body;
+    if (!patientId || !doctorId) {
+      return res.status(400).json({ error: 'patientId and doctorId are required' });
+    }
+
+    const { orgConfig } = resolveOrg(req);
+    const result = await submitTx(
+      orgConfig,
+      'viewEmergencyPatientRecords',
+      patientId,
+      doctorId,
+      reason || 'EMERGENCY_VIEW_ALL'
+    );
+
+    return res.json(result);
+  } catch (err) {
+    console.error('[viewEmergencyPatientRecords]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Audit log
 // ─────────────────────────────────────────────────────────────────────────────

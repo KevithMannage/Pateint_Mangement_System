@@ -384,12 +384,6 @@ class HospitalContract extends Contract {
         const query    = JSON.stringify({ selector: { patientId, isEmergency: true } });
         const iterator = await ctx.stub.getQueryResult(query);
         const results  = await this._collectQueryIterator(iterator);
-
-        // Log emergency access
-        await this._writeLog(ctx, patientId, 'ALL',
-            ctx.clientIdentity.getMSPID(), 'HOSPITAL', 'EMERGENCY_ACCESS',
-            `Emergency access — all emergency records retrieved`);
-
         return JSON.stringify(results);
     }
 
@@ -397,6 +391,37 @@ class HospitalContract extends Contract {
     // AUDIT LOG
     // Every view / edit / upload / grant / revoke stored permanently
     // ════════════════════════════════════════════════════════════════════
+
+    async viewEmergencyPatientRecords(ctx, patientId, doctorId, reason) {
+        const query = JSON.stringify({
+            selector: {
+                patientId,
+                recordId: { '$regex': 'MED-' }
+            }
+        });
+        const iterator = await ctx.stub.getQueryResult(query);
+        const results = await this._collectQueryIterator(iterator);
+        const txTimestamp = ctx.stub.getTxTimestamp();
+        const viewedAt = new Date(txTimestamp.seconds.low * 1000).toISOString();
+
+        await this._writeLog(
+            ctx,
+            patientId,
+            'ALL',
+            doctorId,
+            'DOCTOR',
+            'EMERGENCY_VIEW_ALL',
+            reason || `Doctor ${doctorId} viewed all patient records under emergency access`
+        );
+
+        return JSON.stringify({
+            patientId,
+            doctorId,
+            viewedAt,
+            totalRecords: results.length,
+            records: results
+        });
+    }
 
     // Manual log entry (called from backend if needed)
     async logPatientRecordAction(ctx, patientId, recordId, actorId, actorRole, actionType, details) {

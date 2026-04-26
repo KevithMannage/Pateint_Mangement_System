@@ -16,6 +16,7 @@ import {
   viewMedicalRecord,
   markEmergency,
   getEmergencyRecords,
+  viewEmergencyPatientRecords,
   logPatientRecordAction,
   getPatientAuditLog,
   getPatientAuditLogPublic,
@@ -53,6 +54,7 @@ router.post('/access/view', viewMedicalRecord);
 
 // Emergency
 router.post('/emergency/mark', markEmergency);
+router.post('/emergency/view', viewEmergencyPatientRecords);
 router.get('/emergency/patient/:patientId', getEmergencyRecords);
 
 // Mongo-cached collection
