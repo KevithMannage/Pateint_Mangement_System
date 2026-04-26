@@ -47,6 +47,27 @@ type MedicalHistoryRecord = {
   riskLevel?: string;
 };
 
+type UploadedMedicalRecord = {
+  _id?: string;
+  recordId: string;
+  recordType?: string;
+  description?: string;
+  hospitalId?: string;
+  uploadedById?: string;
+  uploadedByRole?: string;
+  docCID?: string;
+  isEmergency?: boolean;
+  createdAt?: string;
+};
+
+type EmergencyViewResponse = {
+  patientId?: string;
+  doctorId?: string;
+  viewedAt?: string;
+  totalRecords?: number;
+  records?: UploadedMedicalRecord[];
+};
+
 type PatientParameters = {
   weight?: string;
   height?: string;
@@ -87,6 +108,37 @@ const getProfileImageUrl = (profileImage?: string) => {
   if (profileImage.startsWith('data:image')) return profileImage;
   if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
   return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+};
+
+const getDocumentUrl = (cid?: string) => {
+  if (!cid || cid === 'undefined') return '';
+  return `https://gateway.pinata.cloud/ipfs/${cid}`;
+};
+
+const getUserIdFromToken = () => {
+  try {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return '';
+    const parts = token.split('.');
+    if (parts.length < 2) return '';
+    const payload = JSON.parse(atob(parts[1]));
+    return String(payload?.userId || '');
+  } catch {
+    return '';
+  }
+};
+
+const getRoleFromToken = () => {
+  try {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return '';
+    const parts = token.split('.');
+    if (parts.length < 2) return '';
+    const payload = JSON.parse(atob(parts[1]));
+    return String(payload?.role || '').toLowerCase();
+  } catch {
+    return '';
+  }
 };
 
 const parseNumericValue = (value?: string) => {
@@ -144,15 +196,18 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchNationalId, setSearchNationalId] = useState('');
   const [patient, setPatient] = useState<PatientDetails | null>(null);
   const [parameters, setParameters] = useState<PatientParameters | null>(null);
   const [parameterHistory, setParameterHistory] = useState<PatientParameters[]>([]);
   const [records, setRecords] = useState<MedicalHistoryRecord[]>([]);
+  const [medicalRecords, setMedicalRecords] = useState<UploadedMedicalRecord[]>([]);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
 
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams();
+  const isDoctorRoute = useMemo(() => location.pathname.startsWith('/doctor/'), [location.pathname]);
 
   const nationalId = useMemo(() => {
     const query = new URLSearchParams(location.search);
@@ -160,20 +215,38 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
     return queryId.trim();
   }, [location.search, patientId, params.patientId]);
 
-  const isDoctorView = useMemo(() => Boolean(nationalId), [nationalId]);
+  const isDoctorView = useMemo(() => isDoctorRoute || Boolean(nationalId), [isDoctorRoute, nationalId]);
+
+  useEffect(() => {
+    setSearchNationalId(nationalId);
+  }, [nationalId]);
 
   useEffect(() => {
     const controller = new AbortController();
 
     const fetchProfile = async () => {
+      if (isDoctorRoute && !nationalId) {
+        setLoading(false);
+        setError(null);
+        setPatient(null);
+        setParameters(null);
+        setParameterHistory([]);
+        setRecords([]);
+        setMedicalRecords([]);
+        return;
+      }
+
       setLoading(true);
       setError(null);
 
       try {
         const token = localStorage.getItem('accessToken');
         const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+        let loadedPatient: PatientDetails | null = null;
+        const doctorIdFromToken = getUserIdFromToken();
+        const roleFromToken = getRoleFromToken();
 
-        if (isDoctorView) {
+        if (isDoctorView || roleFromToken === 'doctor') {
           const response = await axios.get<DoctorPatientResponse>(
             `http://localhost:3000/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
             {
@@ -182,6 +255,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
             }
           );
 
+          loadedPatient = response.data.patient;
           setPatient(response.data.patient);
           setParameters(response.data.parameters);
           setParameterHistory(response.data.parameterHistory || []);
@@ -195,19 +269,54 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
             }
           );
 
+          loadedPatient = response.data.user;
           setPatient(response.data.user);
           setParameters(response.data.parameters);
           setParameterHistory(response.data.parameterHistory || []);
           setRecords(response.data.records || []);
         }
+
+        if (loadedPatient?._id) {
+          if (isDoctorView && doctorIdFromToken) {
+            const emergencyViewResponse = await axios.post<EmergencyViewResponse>(
+              'http://localhost:3000/records/emergency/view',
+              {
+                patientId: loadedPatient._id,
+                doctorId: doctorIdFromToken,
+                reason: 'PATIENT_PROFILE_SEARCH_VIEW',
+              },
+              {
+                signal: controller.signal,
+                headers,
+              }
+            );
+
+            setMedicalRecords(
+              Array.isArray(emergencyViewResponse.data?.records)
+                ? emergencyViewResponse.data.records
+                : []
+            );
+          } else {
+            const medicalRecordResponse = await axios.get<UploadedMedicalRecord[]>(
+              `http://localhost:3000/records?patientId=${encodeURIComponent(loadedPatient._id)}`,
+              {
+                signal: controller.signal,
+                headers,
+              }
+            );
+            setMedicalRecords(Array.isArray(medicalRecordResponse.data) ? medicalRecordResponse.data : []);
+          }
+        } else {
+          setMedicalRecords([]);
+        }
       } catch (err) {
         if (isCanceledRequest(err)) return;
         console.error(err);
-        setError('Failed to load patient profile.');
         setPatient(null);
         setParameters(null);
         setParameterHistory([]);
         setRecords([]);
+        setMedicalRecords([]);
       } finally {
         setLoading(false);
       }
@@ -215,7 +324,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 
     void fetchProfile();
     return () => controller.abort();
-  }, [isDoctorView, nationalId]);
+  }, [isDoctorRoute, isDoctorView, nationalId]);
 
   const profileImageUrl = getProfileImageUrl(patient?.profileImage);
 
@@ -236,6 +345,37 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 
   const previousParameters =
     parameterHistory.length > 1 ? parameterHistory[parameterHistory.length - 2] : null;
+
+  const handleSearchPatient = () => {
+    const trimmedNationalId = searchNationalId.trim();
+    if (!trimmedNationalId) {
+      setError('Enter a national ID to search for a patient.');
+      return;
+    }
+
+    setError(null);
+    navigate(`/doctor/patient-profile?national_id=${encodeURIComponent(trimmedNationalId)}`);
+  };
+
+  const handleViewDocument = (cid?: string) => {
+    const documentUrl = getDocumentUrl(cid);
+    if (!documentUrl) return;
+    window.open(documentUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleDownloadDocument = (cid?: string, recordId?: string) => {
+    const documentUrl = getDocumentUrl(cid);
+    if (!documentUrl) return;
+
+    const link = document.createElement('a');
+    link.href = documentUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.download = `${recordId || 'medical-record'}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   const vitals = [
     {
@@ -316,6 +456,34 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                 </button>
               </div>
             )}
+          </div>
+
+          <div className="rounded-2xl border border-white/20 bg-white/10 p-5 backdrop-blur-xl">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
+              <div className="flex-1">
+                <label className="mb-2 block text-sm font-medium text-gray-300">
+                  Search by National ID
+                </label>
+                <input
+                  type="text"
+                  value={searchNationalId}
+                  onChange={(e) => setSearchNationalId(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      handleSearchPatient();
+                    }
+                  }}
+                  placeholder="Enter patient national ID"
+                  className="w-full rounded-xl border border-white/20 bg-black/20 px-4 py-3 text-white outline-none transition placeholder:text-gray-500 focus:border-cyan-400/60"
+                />
+              </div>
+              <button
+                onClick={handleSearchPatient}
+                className="rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-5 py-3 font-medium text-cyan-200 transition hover:bg-cyan-400/30"
+              >
+                Search Patient
+              </button>
+            </div>
           </div>
 
           {loading ? (
@@ -463,6 +631,107 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: 0.4 }}
+                className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
+              >
+                <div className="p-6 lg:p-8 border-b border-white/10">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2">Medical Records</h2>
+                      <p className="text-gray-400">Uploaded reports and documents for this patient</p>
+                    </div>
+                    <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-gray-300">
+                      {medicalRecords.length} record{medicalRecords.length === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 lg:p-8 space-y-6">
+                  {medicalRecords.length > 0 ? (
+                    medicalRecords
+                      .slice()
+                      .sort((a, b) => {
+                        const ad = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+                        const bd = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+                        return bd - ad;
+                      })
+                      .map((record, index) => (
+                        <motion.div
+                          key={record.recordId}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.08 * index }}
+                          className="bg-white/5 rounded-xl p-6 border border-white/10 hover:bg-white/10 transition"
+                        >
+                          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-3 mb-2">
+                                <h3 className="text-xl font-bold text-white">
+                                  {record.recordType || 'Medical record'}
+                                </h3>
+                                {record.isEmergency ? (
+                                  <span className="inline-flex items-center rounded-full border border-red-400/30 bg-red-500/20 px-3 py-1 text-xs font-medium text-red-200">
+                                    Emergency
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-gray-300">
+                                {record.description || 'No description available.'}
+                              </p>
+                            </div>
+                            <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-gray-300">
+                              {record.createdAt ? new Date(record.createdAt).toLocaleDateString() : 'N/A'}
+                            </div>
+                          </div>
+
+                          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                              <p className="text-xs uppercase tracking-wide text-gray-400">Record ID</p>
+                              <p className="mt-2 break-all text-sm font-medium text-white">{displayValue(record.recordId)}</p>
+                            </div>
+                            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                              <p className="text-xs uppercase tracking-wide text-gray-400">Uploaded By</p>
+                              <p className="mt-2 text-sm font-medium text-white">
+                                {displayValue(record.uploadedById)} ({displayValue(record.uploadedByRole)})
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                              <p className="text-xs uppercase tracking-wide text-gray-400">Hospital</p>
+                              <p className="mt-2 text-sm font-medium text-white">{displayValue(record.hospitalId)}</p>
+                            </div>
+                            <div className="rounded-lg border border-white/10 bg-white/5 p-4">
+                              <p className="text-xs uppercase tracking-wide text-gray-400">Document</p>
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => handleViewDocument(record.docCID)}
+                                  disabled={!record.docCID}
+                                  className="rounded-lg border border-cyan-400/30 bg-cyan-400/20 px-3 py-2 text-sm font-medium text-cyan-200 transition hover:bg-cyan-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  View
+                                </button>
+                                <button
+                                  onClick={() => handleDownloadDocument(record.docCID, record.recordId)}
+                                  disabled={!record.docCID}
+                                  className="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  Download
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      ))
+                  ) : (
+                    <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
+                      No uploaded medical records found.
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.5 }}
                 className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
               >
                 <div className="p-6 lg:p-8 border-b border-white/10">
