@@ -7,7 +7,6 @@ const navItems = [
   { label: 'Appointments', to: '/appointments' },
   { label: 'Reports', to: '/reports' },
   { label: 'Patient', to: '/addpatient' },
-    { label: 'Settings', to: '/settings' },
 
 ];
 
