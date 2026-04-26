@@ -3,10 +3,10 @@ import { NavLink } from "react-router-dom";
 
 const navItems = [
   { label: 'Dashboard', to: '/dashboard' },
-  { label: 'Patients', to: '/patient-profile' },
+  { label: 'Emegergency', to: '/patient-profile' },
   { label: 'Appointments', to: '/appointments' },
   { label: 'Reports', to: '/reports' },
-  { label: 'AddPatient', to: '/addpatient' },
+  { label: 'Patient', to: '/addpatient' },
     { label: 'Settings', to: '/settings' },
 
 ];
