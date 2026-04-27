@@ -6,6 +6,7 @@ import {
     getAppointmentById,
     confirmAppointment,
     completeAppointment,
+    cancelAppointment,
     updateDocument,
     verifyDocument,
     logAccess,
@@ -25,6 +26,7 @@ router.post('/',   upload.single('document'), createAppointment);
 router.get('/:id',           getAppointmentById);
 router.post('/:id/confirm',  confirmAppointment);
 router.post('/:id/complete', completeAppointment);
+router.post('/:id/cancel',   cancelAppointment);
 router.put('/:id/document',  upload.single('document'), updateDocument);
 
 // Blockchain-specific routes

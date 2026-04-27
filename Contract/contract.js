@@ -63,6 +63,7 @@ class HospitalContract extends Contract {
             status: 'PENDING',
             createdBy: creatorMSP, createdAt,
             confirmedBy: null, confirmedAt: null,
+            cancelledBy: null, cancelledAt: null,
             completedBy: null, completedAt: null,
             accessLog: [],
             docHistory: [{ cid: docCID, uploadedBy: creatorMSP, uploadedAt: createdAt }]
@@ -102,6 +103,24 @@ class HospitalContract extends Contract {
 
         await ctx.stub.putState(appointmentId, Buffer.from(JSON.stringify(appt)));
         await this._writeLog(ctx, appt.patientId, appointmentId, appt.doctorId, 'DOCTOR', 'APPOINTMENT_COMPLETED', `Completed by ${appt.completedBy}`);
+        return JSON.stringify(appt);
+    }
+
+    async cancelAppointment(ctx, appointmentId) {
+        const data = await ctx.stub.getState(appointmentId);
+        if (!data || data.length === 0) throw new Error(`Appointment ${appointmentId} not found`);
+        const appt = JSON.parse(data.toString());
+
+        if (appt.status === 'CANCELLED') throw new Error('Already cancelled');
+        if (appt.status === 'COMPLETED') throw new Error('Completed appointments cannot be cancelled');
+
+        appt.status      = 'CANCELLED';
+        appt.cancelledBy = ctx.clientIdentity.getMSPID();
+        appt.cancelledAt = new Date().toISOString();
+
+        await ctx.stub.putState(appointmentId, Buffer.from(JSON.stringify(appt)));
+        await this._writeLog(ctx, appt.patientId, appointmentId, appt.doctorId, 'DOCTOR', 'APPOINTMENT_CANCELLED', `Cancelled by ${appt.cancelledBy}`);
+        ctx.stub.setEvent('AppointmentCancelled', Buffer.from(JSON.stringify({ appointmentId })));
         return JSON.stringify(appt);
     }
 

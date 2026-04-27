@@ -345,6 +345,71 @@ const resolveOrg = (req) => {
   return { orgConfig: getOrgConfig(msp), mspId: msp };
 };
 
+const DEFAULT_AVAILABILITY_SLOTS = [
+  '08:00',
+  '08:30',
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+];
+
+const formatAvailabilityDate = (value) => {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+const buildDefaultAvailability = (days = 7) => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return {
+      date: formatAvailabilityDate(date),
+      slots: [...DEFAULT_AVAILABILITY_SLOTS],
+    };
+  });
+};
+
+const normalizeAvailability = (availability) => {
+  const fallback = buildDefaultAvailability();
+  if (!Array.isArray(availability) || availability.length === 0) {
+    return fallback;
+  }
+
+  const byDate = new Map();
+
+  for (const entry of availability) {
+    if (!entry || !entry.date) continue;
+    const date = formatAvailabilityDate(entry.date);
+    const slots = Array.isArray(entry.slots)
+      ? [...new Set(entry.slots.map((slot) => String(slot).trim()).filter(Boolean))].sort()
+      : [];
+    byDate.set(date, { date, slots });
+  }
+
+  return fallback.map((entry) => byDate.get(entry.date) || entry);
+};
+
 // Controller for user signup
 export const signupUser = async (req, res) => {
   const { fullname, email, phone, password, degree, specialization, description, national_id, hospital } = req.body;
@@ -377,6 +442,7 @@ export const signupUser = async (req, res) => {
       description: description || undefined,
       national_id: national_id || undefined,
       hospital: hospital || undefined,
+      availability: buildDefaultAvailability(),
     });
 
     // Save the user to the database
@@ -563,7 +629,7 @@ export const loginUser = async (req, res) => {
 
 
 export const updateinformation = async (req, res) => {
-  const { fullname, email, phone, national_id, hospital, degree, specialization, description, profileImage } = req.body;
+  const { fullname, email, phone, national_id, hospital, degree, specialization, description, profileImage, availability } = req.body;
 
   // Validate required fields
   if (!fullname || !email || !phone || !national_id || !hospital) {
@@ -589,6 +655,7 @@ export const updateinformation = async (req, res) => {
     if (specialization !== undefined) user.specialization = specialization;
     if (description !== undefined) user.description = description;
     if (profileImage !== undefined) user.profileImage = profileImage || "undefined";
+    if (availability !== undefined) user.availability = normalizeAvailability(availability);
 
     // Save the updated user
     await user.save();
@@ -619,6 +686,8 @@ export const getinformation = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
+
+    user.availability = normalizeAvailability(user.availability);
 
     res.json({
       message: 'User profile',

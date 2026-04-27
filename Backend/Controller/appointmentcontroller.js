@@ -1,6 +1,8 @@
 import fs from 'fs';
+import mongoose from 'mongoose';
 import { v4 as uuid } from 'uuid';
 import Appointment from '../Models/Appoinments.js';
+import Patient from '../Models/Patient.js';
 import { uploadToIPFS, ipfsGatewayUrl } from '../services/ipfsService.js';
 import { submitTx, evaluateTx, getOrgConfig } from '../services/fabricService.js';
 
@@ -8,6 +10,15 @@ import { submitTx, evaluateTx, getOrgConfig } from '../services/fabricService.js
 const resolveOrg = (req) => {
     const msp = req.headers['x-msp-id'] || 'Org1MSP';
     return { orgConfig: getOrgConfig(msp), mspId: msp };
+};
+
+const trySubmitTx = async (orgConfig, fnName, ...args) => {
+    try {
+        const result = await submitTx(orgConfig, fnName, ...args);
+        return { ok: true, result };
+    } catch (err) {
+        return { ok: false, message: err.message };
+    }
 };
 
 export const createAppointment = async (req, res) => {
@@ -76,8 +87,22 @@ export const getAppointments = async (req, res) => {
         if (req.query.hospitalId) filter.hospitalId = req.query.hospitalId;
         if (req.query.status)     filter.status     = req.query.status;
 
-        const appointments = await Appointment.find(filter).sort({ date: -1 }).limit(100);
-        return res.json(appointments);
+        const appointments = await Appointment.find(filter).sort({ date: -1 }).limit(100).lean();
+        const patientIds = [...new Set(appointments.map((appointment) => String(appointment.patientId || '')).filter(Boolean))];
+        const validPatientIds = patientIds.filter((patientId) => mongoose.Types.ObjectId.isValid(patientId));
+        const patients = validPatientIds.length > 0
+            ? await Patient.find({ _id: { $in: validPatientIds } })
+                .select('fullname email phone age national_id')
+                .lean()
+            : [];
+
+        const patientMap = new Map(patients.map((patient) => [String(patient._id), patient]));
+        const enrichedAppointments = appointments.map((appointment) => ({
+            ...appointment,
+            patient: patientMap.get(String(appointment.patientId)) || null,
+        }));
+
+        return res.json(enrichedAppointments);
 
     } catch (err) {
         console.error('[getAppointments]', err.message);
@@ -243,6 +268,36 @@ export const getAppointmentHistory = async (req, res) => {
 
     } catch (err) {
         console.error('[getAppointmentHistory]', err.message);
+        return res.status(500).json({ error: err.message });
+    }
+};
+
+export const cancelAppointment = async (req, res) => {
+    try {
+        const { orgConfig, mspId } = resolveOrg(req);
+
+        const fabricResult = await trySubmitTx(orgConfig, 'cancelAppointment', req.params.id);
+        if (!fabricResult.ok) {
+            console.warn('[cancelAppointment] Fabric submit skipped:', fabricResult.message);
+        }
+
+        await Appointment.findOneAndUpdate(
+            { appointmentId: req.params.id },
+            { status: 'CANCELLED', cancelledBy: mspId, cancelledAt: new Date() },
+            { new: true }
+        );
+
+        return res.json({
+            success: true,
+            status: 'CANCELLED',
+            cancelledBy: mspId,
+            blockchain: fabricResult.ok
+                ? { status: 'SYNCED' }
+                : { status: 'PENDING_SYNC', message: fabricResult.message },
+        });
+
+    } catch (err) {
+        console.error('[cancelAppointment]', err.message);
         return res.status(500).json({ error: err.message });
     }
 };

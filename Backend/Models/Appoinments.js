@@ -42,6 +42,8 @@ const appointmentSchema = new mongoose.Schema({
     fabricTxId:  String,                        // transaction ID from Fabric
     createdBy:   String,                        // MSP that created
     confirmedBy: String,                        // MSP that confirmed
+    cancelledBy: String,                        // MSP that cancelled
+    cancelledAt: Date,
 
     // Access audit (cached from chain for fast display)
     accessLog: [accessLogSchema],

@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
 
+const DoctorAvailabilitySchema = new mongoose.Schema(
+  {
+    date: { type: String, required: true },
+    slots: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
 const DoctorSchema = new mongoose.Schema({
   fullname: { type: String, required: true },
   email: { type: String, required: true, unique: true },
@@ -15,6 +23,7 @@ const DoctorSchema = new mongoose.Schema({
   national_id: { type: String, default: "undefined" },
   hospital: { type: String, default: "undefined" },
   profileImage: { type: String, default: "undefined" },
+  availability: { type: [DoctorAvailabilitySchema], default: [] },
   connected_patient:{type: Array, default: []},
 });
 

@@ -320,6 +320,70 @@ import Parameters from '../Models/parameterss.js';
 import nodemailer from 'nodemailer';
 import Medical from "../Models/MedicalHistory.js";
 import Doctor from '../Models/Doctor.js';
+
+const DEFAULT_AVAILABILITY_SLOTS = [
+  '08:00',
+  '08:30',
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+];
+
+const formatAvailabilityDate = (value) => {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+const buildDefaultAvailability = (days = 7) => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return {
+      date: formatAvailabilityDate(date),
+      slots: [...DEFAULT_AVAILABILITY_SLOTS],
+    };
+  });
+};
+
+const normalizeAvailability = (availability) => {
+  const fallback = buildDefaultAvailability();
+  if (!Array.isArray(availability) || availability.length === 0) {
+    return fallback;
+  }
+
+  const byDate = new Map();
+  for (const entry of availability) {
+    if (!entry || !entry.date) continue;
+    const date = formatAvailabilityDate(entry.date);
+    const slots = Array.isArray(entry.slots)
+      ? [...new Set(entry.slots.map((slot) => String(slot).trim()).filter(Boolean))].sort()
+      : [];
+    byDate.set(date, { date, slots });
+  }
+
+  return fallback.map((entry) => byDate.get(entry.date) || entry);
+};
 dotenv.config();
 let refreshTokens = [];
 
@@ -423,9 +487,15 @@ export const loginUser = async (req, res) => {
 export const getDoctors = async (req, res) => {
   try {
     const doctors = await Doctor.find({ role: 'doctor' })
-      .select('-password -phone -resetPasswordToken -resetPasswordExpires -__v');
+      .select('-password -phone -resetPasswordToken -resetPasswordExpires -__v')
+      .lean();
 
-    res.status(200).json(doctors);
+    const normalizedDoctors = doctors.map((doctor) => ({
+      ...doctor,
+      availability: normalizeAvailability(doctor.availability),
+    }));
+
+    res.status(200).json(normalizedDoctors);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Failed to fetch doctors' });
