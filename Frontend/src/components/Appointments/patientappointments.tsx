@@ -18,6 +18,10 @@ type ApiDoctor = {
   imageUrl?: string;
   image?: string;
   profileImage?: string;
+  availability?: {
+    date: string;
+    slots: string[];
+  }[];
 };
 
 type UiDoctor = {
@@ -32,7 +36,10 @@ type UiDoctor = {
   description?: string;
   hospital?: string;
   nationalId?: string;
-  availability?: string[];
+  availability?: {
+    date: string;
+    slots: string[];
+  }[];
   consultationFee?: string;
   rating?: number;
   experience?: string;
@@ -56,6 +63,68 @@ type Appointment = {
 const DEFAULT_DOCTOR_IMAGE_URL =
   'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=150&h=150&fit=crop&crop=face';
 
+const DEFAULT_TIME_SLOTS = [
+  '08:00',
+  '08:30',
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '12:00',
+  '12:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+  '17:30',
+];
+
+const formatDateKey = (value: Date | string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+const buildNextSevenDays = () => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return formatDateKey(date);
+  });
+};
+
+const normalizeAvailability = (
+  availability?: {
+    date: string;
+    slots: string[];
+  }[]
+) => {
+  const nextSevenDays = buildNextSevenDays();
+  const byDate = new Map(
+    (availability || []).map((entry) => [
+      entry.date,
+      Array.isArray(entry.slots) ? entry.slots : DEFAULT_TIME_SLOTS,
+    ])
+  );
+
+  return nextSevenDays.map((date) => ({
+    date,
+    slots: byDate.get(date) || DEFAULT_TIME_SLOTS,
+  }));
+};
+
  const HealthcareAppointments = () => {
   const [activeTab, setActiveTab] = useState('book');
   const [selectedDoctor, setSelectedDoctor] = useState<UiDoctor | null>(null);
@@ -72,17 +141,6 @@ const DEFAULT_DOCTOR_IMAGE_URL =
   const [myAppointments, setMyAppointments] = useState<Appointment[]>([]);
   const [appointmentDescription, setAppointmentDescription] = useState('');
   const [doctors, setDoctors] = useState<UiDoctor[]>([]);
-
-  const generateTimeSlots = () => {
-    const slots = [];
-    for (let hour = 8; hour < 18; hour++) {
-      for (const minute of [0, 30]) {
-        const time = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-        slots.push(time);
-      }
-    }
-    return slots;
-  };
 
   const specialties = [
     'all',
@@ -134,7 +192,7 @@ const DEFAULT_DOCTOR_IMAGE_URL =
           description,
           hospital,
           nationalId,
-          availability: generateTimeSlots(),
+          availability: normalizeAvailability(doctor.availability),
         };
       });
 
@@ -184,6 +242,15 @@ const DEFAULT_DOCTOR_IMAGE_URL =
     const matchesSpecialty = filterSpecialty === 'all' || doctor.specialty === filterSpecialty;
     return matchesSearch && matchesSpecialty;
   });
+
+  const getAvailableSlotsForDate = (doctor: UiDoctor | null, date: string) => {
+    if (!doctor || !date) return [];
+    const dayAvailability = doctor.availability?.find((entry) => entry.date === date);
+    return dayAvailability?.slots || [];
+  };
+
+  const selectedDoctorSlots = getAvailableSlotsForDate(selectedDoctor, selectedDate);
+  const selectableDates = selectedDoctor?.availability?.map((entry) => entry.date) || buildNextSevenDays();
 
   const getDoctorForAppointment = (appointment: Appointment) => {
     if (!appointment.doctorId) return null;
@@ -448,7 +515,11 @@ const DEFAULT_DOCTOR_IMAGE_URL =
                   className={`bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 p-6 cursor-pointer transition-all hover:shadow-xl transform hover:-translate-y-1 ${
                     selectedDoctor?.id === doctor.id ? 'ring-2 ring-cyan-400 bg-cyan-900/20' : ''
                   }`}
-                  onClick={() => setSelectedDoctor(doctor)}
+                  onClick={() => {
+                    setSelectedDoctor(doctor);
+                    setSelectedDate(doctor.availability?.[0]?.date || '');
+                    setSelectedTime('');
+                  }}
                 >
                   <div className="flex items-center mb-4">
                     <img
@@ -489,6 +560,10 @@ const DEFAULT_DOCTOR_IMAGE_URL =
                     <div className="text-white text-sm">
                       <span className="text-cyan-200">Description:</span> {doctor.description || 'undefined'}
                     </div>
+                    <div className="text-white text-sm">
+                      <span className="text-cyan-200">Today:</span>{' '}
+                      {doctor.availability?.[0]?.slots?.length ? `${doctor.availability[0].slots.length} slots open` : 'Unavailable'}
+                    </div>
                     {!!doctor.consultationFee && (
                       <div className="pt-2 border-t border-cyan-900/30">
                         <span className="text-lg font-semibold text-white">{doctor.consultationFee}</span>
@@ -516,10 +591,17 @@ const DEFAULT_DOCTOR_IMAGE_URL =
                 <input
                   type="date"
                   value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  min={new Date().toISOString().split('T')[0]}
+                  onChange={(e) => {
+                    setSelectedDate(e.target.value);
+                    setSelectedTime('');
+                  }}
+                  min={selectableDates[0]}
+                  max={selectableDates[selectableDates.length - 1]}
                   className="w-full px-4 py-3 border border-cyan-700 bg-black/30 text-cyan-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
                 />
+                <p className="mt-2 text-xs text-cyan-300">
+                  Available for the next 7 days only.
+                </p>
               </div>
               
               <div>
@@ -529,13 +611,19 @@ const DEFAULT_DOCTOR_IMAGE_URL =
                 <select
                   value={selectedTime}
                   onChange={(e) => setSelectedTime(e.target.value)}
+                  style={{ colorScheme: 'dark' }}
                   className="w-full px-4 py-3 border border-cyan-700 bg-black/30 text-cyan-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
                 >
-                  <option value="">Choose time slot</option>
-                  {(selectedDoctor.availability || generateTimeSlots()).map((time) => (
-                    <option key={time} value={time}>{time}</option>
+                  <option value="" className="bg-black text-cyan-100">Choose time slot</option>
+                  {selectedDoctorSlots.map((time) => (
+                    <option key={time} value={time} className="bg-black text-cyan-100">{time}</option>
                   ))}
                 </select>
+                {selectedDate && selectedDoctorSlots.length === 0 && (
+                  <p className="mt-2 text-xs text-amber-300">
+                    No slots available on this day. Pick another date.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -576,7 +664,7 @@ const DEFAULT_DOCTOR_IMAGE_URL =
             <div className="flex gap-4">
               <button
                 onClick={handleBookAppointment}
-                disabled={!selectedDate || !selectedTime || !appointmentFile || loading}
+                disabled={!selectedDate || !selectedTime || !appointmentFile || loading || selectedDoctorSlots.length === 0}
                 className="flex-1 bg-cyan-600 text-white py-3 px-6 rounded-lg font-medium hover:bg-cyan-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow flex items-center justify-center gap-2"
               >
                 {loading ? 'Booking...' : 'Book Appointment'}

@@ -518,14 +518,87 @@
 
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import DashboardNavbar from '../components/DashboardNavbar';
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { FaUserMd, FaEnvelope, FaPhone, FaHospital, FaIdCard, FaUserShield, FaGraduationCap, FaCog } from 'react-icons/fa'
 import { motion } from 'framer-motion'
 import { CheckCircle, Stethoscope, Users, Calendar, TrendingUp, Activity, Clock, ArrowRight, Star } from 'lucide-react'
 
+type AvailabilityEntry = {
+  date: string;
+  slots: string[];
+};
+
+type DoctorForm = {
+  fullname: string;
+  email: string;
+  phone: string;
+  hospital: string;
+  national_id: string;
+  degree: string;
+  specialization: string;
+  description: string;
+  profileImage?: string;
+  availability: AvailabilityEntry[];
+};
+
+const DEFAULT_TIME_SLOTS = [
+  '08:00', '08:30', '09:00', '09:30', '10:00',
+  '10:30', '11:00', '11:30', '12:00', '12:30',
+  '13:00', '13:30', '14:00', '14:30', '15:00',
+  '15:30', '16:00', '16:30', '17:00', '17:30',
+];
+
+const formatAvailabilityDate = (value: Date | string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return date.toISOString().slice(0, 10);
+};
+
+const buildNextSevenDays = (): AvailabilityEntry[] => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    return { date: formatAvailabilityDate(date), slots: [...DEFAULT_TIME_SLOTS] };
+  });
+};
+
+const normalizeAvailability = (availability?: AvailabilityEntry[]): AvailabilityEntry[] => {
+  const fallback = buildNextSevenDays();
+  const byDate = new Map((availability || []).map((entry) => [entry.date, entry.slots || []]));
+
+  return fallback.map((entry) => ({
+    date: entry.date,
+    slots: byDate.has(entry.date) ? [...(byDate.get(entry.date) || [])].sort() : entry.slots,
+  }));
+};
+
+const formatAvailabilityLabel = (date: string) =>
+  new Date(`${date}T00:00:00`).toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+
 // Simple modal component
-function EditDetailsModal({ open, onClose, user, onSave, loading }) {
-  const [form, setForm] = useState({
+function EditDetailsModal({
+  open,
+  onClose,
+  user,
+  onSave,
+  loading,
+}: {
+  open: boolean;
+  onClose: () => void;
+  user: DoctorUser | null;
+  onSave: (form: DoctorForm) => void;
+  loading: boolean;
+}) {
+  const [form, setForm] = useState<DoctorForm>({
     fullname: user?.fullname || '',
     email: user?.email || '',
     phone: user?.phone || '',
@@ -534,6 +607,8 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
     degree: user?.degree || '',
     specialization: user?.specialization || '',
     description: user?.description || '',
+    profileImage: user?.profileImage || '',
+    availability: normalizeAvailability(user?.availability),
   });
   const [imagePreview, setImagePreview] = useState('');
 
@@ -547,15 +622,17 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
       degree: user?.degree || '',
       specialization: user?.specialization || '',
       description: user?.description || '',
+      profileImage: user?.profileImage || '',
+      availability: normalizeAvailability(user?.availability),
     });
     setImagePreview(user?.profileImage || '');
   }, [user, open]);
 
-  const handleChange = (e) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleImageChange = async (e) => {
+  const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
     if (file) {
       const base64 = await fileToBase64(file);
@@ -567,7 +644,34 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
     }
   };
 
-  const handleSubmit = (e) => {
+  const toggleSlot = (date: string, slot: string) => {
+    setForm((prev) => ({
+      ...prev,
+      availability: prev.availability.map((entry) => {
+        if (entry.date !== date) return entry;
+        const hasSlot = entry.slots.includes(slot);
+        return {
+          ...entry,
+          slots: hasSlot
+            ? entry.slots.filter((item) => item !== slot)
+            : [...entry.slots, slot].sort(),
+        };
+      }),
+    }));
+  };
+
+  const setDayAvailability = (date: string, enabled: boolean) => {
+    setForm((prev) => ({
+      ...prev,
+      availability: prev.availability.map((entry) =>
+        entry.date === date
+          ? { ...entry, slots: enabled ? [...DEFAULT_TIME_SLOTS] : [] }
+          : entry
+      ),
+    }));
+  };
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onSave(form);
   };
@@ -575,7 +679,7 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto relative">
+      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto relative">
         <button onClick={onClose} className="absolute top-3 right-3 text-gray-400 hover:text-red-500 text-2xl font-bold">×</button>
         <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Edit Details</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -635,6 +739,59 @@ function EditDetailsModal({ open, onClose, user, onSave, loading }) {
                 />
               </div>
             </div>
+            <div className="md:col-span-2">
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
+                <div className="mb-4 flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Availability</h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-300">Update today and the next 7 days of bookable time slots.</p>
+                  </div>
+                  <div className="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                    {form.availability[0]?.slots.length || 0} slots today
+                  </div>
+                </div>
+                <div className="space-y-4">
+                  {form.availability.map((entry) => (
+                    <div key={entry.date} className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+                      <div className="mb-3 flex items-center justify-between gap-4">
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-white">{formatAvailabilityLabel(entry.date)}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{entry.date}</p>
+                        </div>
+                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
+                          <input
+                            type="checkbox"
+                            checked={entry.slots.length > 0}
+                            onChange={(e) => setDayAvailability(entry.date, e.target.checked)}
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                          Available all day
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 md:grid-cols-5">
+                        {DEFAULT_TIME_SLOTS.map((slot) => {
+                          const active = entry.slots.includes(slot);
+                          return (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => toggleSlot(entry.date, slot)}
+                              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                                active
+                                  ? 'bg-green-600 text-white'
+                                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+                              }`}
+                            >
+                              {slot}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
           <div className="sticky bottom-0 flex justify-end mt-4 border-t border-gray-200 bg-white pt-4 dark:border-gray-700 dark:bg-gray-900">
             <button type="submit" disabled={loading} className="min-w-[140px] px-6 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-green-400 disabled:opacity-60">
@@ -668,6 +825,7 @@ interface DoctorUser {
   specialization?: string;
   description?: string;
   profileImage?: string;
+  availability?: AvailabilityEntry[];
   iat?: number;
   exp?: number;
 }
@@ -748,6 +906,8 @@ function Dashboard() {
     { icon: FaUserMd, label: 'Specialization', value: user?.specialization && user?.specialization !== 'undefined' ? user?.specialization : 'N/A', color: 'text-teal-400' },
     { icon: FaIdCard, label: 'Description', value: user?.description && user?.description !== 'undefined' ? user?.description : 'N/A', color: 'text-gray-400' },
   ];
+  const upcomingAvailability = normalizeAvailability(user?.availability);
+  const todayAvailability = upcomingAvailability[0]?.slots.length || 0;
 
   const stats = [
     { 
@@ -976,6 +1136,23 @@ function Dashboard() {
                           </div>
                         </motion.div>
                       ))}
+                    </div>
+                    <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
+                      <div className="mb-3 flex items-center justify-between">
+                        <h3 className="text-lg font-semibold text-white">7-Day Availability</h3>
+                        <span className="text-sm text-cyan-200">{todayAvailability} slots today</span>
+                      </div>
+                      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {upcomingAvailability.map((entry) => (
+                          <div key={entry.date} className="rounded-xl border border-white/10 bg-white/5 p-3">
+                            <p className="text-sm font-medium text-white">{formatAvailabilityLabel(entry.date)}</p>
+                            <p className="mt-1 text-xs text-gray-400">{entry.date}</p>
+                            <p className="mt-2 text-sm text-cyan-200">
+                              {entry.slots.length > 0 ? `${entry.slots.length} slots available` : 'Unavailable'}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
