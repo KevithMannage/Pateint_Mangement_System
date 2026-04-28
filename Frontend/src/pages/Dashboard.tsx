@@ -516,12 +516,12 @@
 
 
 
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import DashboardNavbar from '../components/DashboardNavbar';
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { FaUserMd, FaEnvelope, FaPhone, FaHospital, FaIdCard, FaUserShield, FaGraduationCap, FaCog } from 'react-icons/fa'
 import { motion } from 'framer-motion'
-import { CheckCircle, Stethoscope, Users, Calendar, TrendingUp, Activity, Clock, ArrowRight, Star } from 'lucide-react'
+import { CheckCircle, Stethoscope, Users, Calendar, Activity, Clock, ArrowRight, Star } from 'lucide-react'
 
 type AvailabilityEntry = {
   date: string;
@@ -830,6 +830,12 @@ interface DoctorUser {
   exp?: number;
 }
 
+interface DoctorDashboardStats {
+  patientCount: number;
+  patientsTreated: number;
+  appointmentsToday: number;
+}
+
 const fileToBase64 = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -849,7 +855,6 @@ const getProfileImageUrl = (profileImage?: string) => {
 };
 
 function Dashboard() {
-  const location = useLocation();
   const navigate = useNavigate();
   const [user, setUser] = useState<DoctorUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -858,6 +863,11 @@ function Dashboard() {
   const [editOpen, setEditOpen] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
+  const [dashboardStats, setDashboardStats] = useState<DoctorDashboardStats>({
+    patientCount: 0,
+    patientsTreated: 0,
+    appointmentsToday: 0,
+  });
 
   const fetchDoctorInfo = async () => {
     try {
@@ -886,6 +896,32 @@ function Dashboard() {
     }
   };
 
+  const fetchDashboardStats = async () => {
+    try {
+      const token = localStorage.getItem('accessToken');
+      if (!token) {
+        return;
+      }
+
+      const res = await fetch('http://localhost:3000/doctor/dashboard-stats', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+      if (res.ok && data.stats) {
+        setDashboardStats({
+          patientCount: Number(data.stats.patientCount || 0),
+          patientsTreated: Number(data.stats.patientsTreated || 0),
+          appointmentsToday: Number(data.stats.appointmentsToday || 0),
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching dashboard stats', error);
+    }
+  };
+
   const handleLogout = () => {
     localStorage.clear();
     navigate('/');
@@ -893,6 +929,7 @@ function Dashboard() {
 
   useEffect(() => {
     fetchDoctorInfo();
+    fetchDashboardStats();
   }, []);
 
   const infoItems = [
@@ -909,21 +946,19 @@ function Dashboard() {
   const upcomingAvailability = normalizeAvailability(user?.availability);
   const todayAvailability = upcomingAvailability[0]?.slots.length || 0;
 
-  const stats = [
+  const statCards = [
     { 
       icon: Stethoscope, 
       label: 'Patients Treated', 
-      value: '1,847', 
-      change: '+12%',
+      value: dashboardStats.patientsTreated.toString(),
       color: 'from-emerald-500 to-teal-600',
       textColor: 'text-emerald-400',
       bgGradient: 'bg-gradient-to-br from-emerald-500/10 to-teal-600/10'
     },
     { 
       icon: Users, 
-      label: 'Active Patients', 
-      value: '124', 
-      change: '+8%',
+      label: 'Patient Count', 
+      value: dashboardStats.patientCount.toString(),
       color: 'from-blue-500 to-indigo-600',
       textColor: 'text-blue-400',
       bgGradient: 'bg-gradient-to-br from-blue-500/10 to-indigo-600/10'
@@ -931,20 +966,10 @@ function Dashboard() {
     { 
       icon: Calendar, 
       label: 'Appointments Today', 
-      value: '16', 
-      change: '+3',
+      value: dashboardStats.appointmentsToday.toString(),
       color: 'from-purple-500 to-violet-600',
       textColor: 'text-purple-400',
       bgGradient: 'bg-gradient-to-br from-purple-500/10 to-violet-600/10'
-    },
-    { 
-      icon: TrendingUp, 
-      label: 'Success Rate', 
-      value: '98.5%', 
-      change: '+0.2%',
-      color: 'from-pink-500 to-rose-600',
-      textColor: 'text-pink-400',
-      bgGradient: 'bg-gradient-to-br from-pink-500/10 to-rose-600/10'
     },
   ];
 
@@ -1163,23 +1188,20 @@ function Dashboard() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8 max-w-5xl mx-auto"
             >
-              {stats.map((stat, index) => (
+              {statCards.map((stat, index) => (
                 <motion.div
                   key={stat.label}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.1 * index }}
-                  className={`${stat.bgGradient} backdrop-blur-xl rounded-2xl p-6 border border-white/20 shadow-xl hover:shadow-2xl transition-all duration-300 group hover:scale-105`}
+                  className={`${stat.bgGradient} backdrop-blur-xl rounded-2xl p-6 border border-white/20 shadow-xl hover:shadow-2xl transition-all duration-300 group hover:scale-105 flex flex-col items-center text-center`}
                 >
-                  <div className="flex items-start justify-between mb-4">
+                  <div className="mb-4">
                     <div className={`p-3 bg-gradient-to-r ${stat.color} rounded-xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
                       <stat.icon size={24} className="text-white" />
                     </div>
-                    <span className={`text-sm font-medium ${stat.textColor} bg-white/10 px-2 py-1 rounded-full`}>
-                      {stat.change}
-                    </span>
                   </div>
                   <h3 className="text-3xl font-bold text-white mb-1">{stat.value}</h3>
                   <p className="text-gray-400 font-medium">{stat.label}</p>
