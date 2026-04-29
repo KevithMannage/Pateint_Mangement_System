@@ -39,6 +39,54 @@ Make sure these are installed before starting:
 - Hyperledger Fabric test network (`fabric-samples/test-network`)
 - Docker and Docker Compose
 
+## Install Hyperledger Fabric Requirements
+
+The commands below are for Linux or WSL, which matches the Fabric workflow used in this project.
+
+### 1. Install system packages
+
+```bash
+sudo apt update
+sudo apt install -y curl git docker.io docker-compose nodejs npm
+```
+
+### 2. Enable Docker
+
+```bash
+sudo systemctl enable docker
+sudo systemctl start docker
+sudo usermod -aG docker $USER
+newgrp docker
+```
+
+### 3. Download Hyperledger Fabric samples, binaries, and Docker images
+
+```bash
+curl -sSL https://bit.ly/2ysbOFE | bash -s
+```
+
+This command downloads:
+
+- `fabric-samples`
+- Hyperledger Fabric binaries
+- Docker images required by the Fabric test network
+
+### 4. Move into the Fabric test network
+
+```bash
+cd ~/fabric-samples/test-network
+```
+
+### 5. Verify the installation
+
+```bash
+docker ps
+docker images
+ls ~/fabric-samples
+```
+
+If `nodejs` from `apt` is too old for your setup, install a newer Node.js version with `nvm` or NodeSource before running the frontend and backend.
+
 ## Backend Environment Variables
 
 Create `Backend/.env` and add the values your local setup needs:
@@ -105,6 +153,69 @@ Typical local URLs:
 ## Hyperledger Fabric Local Setup
 
 This project expects the Fabric test network to be running with CouchDB and the `hospital` chaincode deployed.
+
+## Create the Chaincode Project
+
+Before deploying the chaincode, create the chaincode folder that Fabric will use.
+
+### 1. Create the chaincode folder
+
+```bash
+cd ~/fabric-samples
+mkdir -p chaincode-myapp
+cd chaincode-myapp
+```
+
+### 2. Create `index.js`
+
+Create an `index.js` file inside `~/fabric-samples/chaincode-myapp` and paste the hospital contract code into it.
+
+You can use the contract already available in this repository:
+
+- Source file: [contract.js](C:\Users\KevithMannage\Desktop\Hospital management system\Patient_Management_System\Contract\contract.js)
+
+If you want to copy it directly from the terminal:
+
+```bash
+cp "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Contract/contract.js" index.js
+```
+
+### 3. Create `package.json`
+
+Create a `package.json` file inside the same chaincode folder with this content:
+
+```json
+{
+  "name": "hospital-chaincode",
+  "version": "1.0.0",
+  "description": "Hyperledger Fabric chaincode for the Patient Management System",
+  "main": "index.js",
+  "scripts": {
+    "start": "fabric-chaincode-node start"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "fabric-contract-api": "^2.5.8",
+    "fabric-shim": "^2.5.8"
+  }
+}
+```
+
+### 4. Install chaincode dependencies
+
+```bash
+npm install
+```
+
+Or install the required packages directly:
+
+```bash
+npm install fabric-contract-api fabric-shim
+```
+
+After that, the chaincode folder is ready for deployment from the Fabric test network.
 
 ### 1. Start the Fabric network
 
