@@ -1,56 +1,195 @@
 # Patient Management System
 
-A full-stack application  with langchain and blockchain implement system to manage patient records, appointments, and healthcare data.
+This project is a full-stack hospital and patient record management system. It combines a React frontend, a Node.js/Express backend, MongoDB for application data, IPFS for document storage, and Hyperledger Fabric for tamper-resistant medical record and appointment tracking.
 
-----
+## What This Project Does
+
+- Manage patient, doctor, and nurse accounts
+- Store patient profiles and medical history
+- Manage appointments
+- Upload and reference medical documents through IPFS
+- Record important healthcare actions on Hyperledger Fabric
+- Provide an AI-assisted healthcare chat flow from the backend
+
+## Tech Stack
+
+- Frontend: React + Vite + TypeScript
+- Backend: Node.js + Express
+- Database: MongoDB
+- Blockchain: Hyperledger Fabric
+- File storage: IPFS via Pinata
+- AI integration: OpenAI or Gemini
 
 ## Project Structure
 
-- **Frontend**: React-based user interface  
-- **Backend**: Node.js/Express API server
-- **contract**: Etherium Blockchain(solidity)
-
----
+```text
+Patient_Management_System/
+|-- Frontend/    # React app
+|-- Backend/     # Express API, MongoDB, Fabric, IPFS, AI services
+|-- Contract/    # Smart contract source used for the hospital workflow
+|-- Models/      # Notebook and related model assets
+```
 
 ## Prerequisites
 
-- Node.js (v14 or higher recommended)  
-- npm (comes bundled with Node.js)  
-- A running database (MongoDB) configured in backend `.env`  
-- Browser extention for Metamask for blockchain transactions
----
+Make sure these are installed before starting:
 
-## Setup Instructions
+- Node.js 18+ and npm
+- MongoDB
+- Hyperledger Fabric test network (`fabric-samples/test-network`)
+- Docker and Docker Compose
 
-1. clone the repository
-   ```
-   git clone https://github.com/induwrawithanage/Patient_Management_System.git
-   ```
+## Backend Environment Variables
 
-### Frontend Initialization
+Create `Backend/.env` and add the values your local setup needs:
 
-1. Open your terminal and navigate to the frontend folder:
+```env
+PORT=3000
+MONGODB_URI=mongodb://127.0.0.1:27017/patient_management
+JWT_SECRET=your_jwt_secret
+REFRESH_TOKEN_SECRET=your_refresh_token_secret
+Email=your_email_address
+Emailpassword=your_email_app_password
 
-   ```bash
-   cd Frontend
-   npm install
-   npm run dev
-   ```
-2. Open your terminal and navigate to the backend folder:
-   ```bash
-    cd Backend
-    npm install
-    npm run dev
+GOOGLE_API_KEY=your_google_api_key
+OPENAI_API_KEY=your_openai_api_key
+OPENAI_MODEL=gpt-4.1-mini
+AI_PROVIDER=openai
+GEMINI_MODEL=gemini-2.5-flash
 
-3. set the .env file in the backend
-   ``` bash
-   MONGODB_URI='your mongouri'
-   PORT='your port number'
-   JWT_SECRET='your secret'
-   JWT_REFRESH_SECRET='your refresh number'
-   Emailpassword="email secret"
-   Email="idelaize email or like that"
-   GOOGLE_API_KEY="google api key"
-    ```
+PINATA_API_KEY=your_pinata_api_key
+PINATA_SECRET=your_pinata_secret
+```
 
-  
+Notes:
+
+- The backend defaults to port `3000`.
+- The frontend currently calls `http://localhost:3000` directly in several files, so keep the backend on port `3000` unless you also update the frontend.
+- The code uses `REFRESH_TOKEN_SECRET`, not `JWT_REFRESH_SECRET`.
+
+## Install Dependencies
+
+Install dependencies separately for the backend and frontend:
+
+```bash
+cd Backend
+npm install
+```
+
+```bash
+cd Frontend
+npm install
+```
+
+## Start Locally
+
+Start the backend:
+
+```bash
+cd Backend
+npm run dev
+```
+
+Start the frontend in another terminal:
+
+```bash
+cd Frontend
+npm run dev
+```
+
+Typical local URLs:
+
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:3000`
+
+## Hyperledger Fabric Local Setup
+
+This project expects the Fabric test network to be running with CouchDB and the `hospital` chaincode deployed.
+
+### 1. Start the Fabric network
+
+```bash
+cd ~/fabric-samples/test-network
+./network.sh down
+./network.sh up createChannel -c mychannel -ca -s couchdb
+```
+
+### 2. Deploy the hospital chaincode
+
+```bash
+./network.sh deployCC -c mychannel -ccn hospital -ccp ../chaincode-myapp -ccl javascript
+```
+
+If your chaincode folder is different, update the `-ccp` path to match your local environment.
+
+## Copy Connection Profile and Re-enroll Admin
+
+After bringing up the Fabric network, copy the updated connection profile into the backend and refresh the Org1 admin wallet.
+
+### Copy the new CCP
+
+```bash
+cp ~/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/connection-org1.json \
+   "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Backend/config/connection-org1.json"
+```
+
+### Re-enroll the admin identity
+
+```bash
+cd "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Backend"
+rm -rf wallet/org1
+
+KEY=$(ls ~/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore/)
+sed -i "s|keystore/.*_sk|keystore/${KEY}|g" enrollAdmin.js
+
+node enrollAdmin.js
+```
+
+Important:
+
+- The commands above are written for a WSL/Linux-style environment.
+- In this repository the backend folder name is `Backend`, not `backend`.
+- `Backend/enrollAdmin.js` also contains a hardcoded Fabric base path:
+  `/home/kevith/fabric-samples/test-network/organizations/peerOrganizations`
+  Update it if your `fabric-samples` directory is stored somewhere else.
+
+## Update or Upgrade the Chaincode
+
+When the chaincode changes, redeploy it with a new version and sequence:
+
+```bash
+cd ~/fabric-samples/test-network
+
+./network.sh deployCC \
+  -c mychannel \
+  -ccn hospital \
+  -ccp ../chaincode-myapp \
+  -ccl javascript \
+  -ccv 2.0 \
+  -ccs 2
+```
+
+Increase the values when needed:
+
+- `-ccv`: chaincode version
+- `-ccs`: sequence number
+
+## Local Run Order
+
+For a clean local start, use this order:
+
+1. Start MongoDB
+2. Start Hyperledger Fabric test network
+3. Deploy the `hospital` chaincode
+4. Copy `connection-org1.json` into `Backend/config`
+5. Re-enroll the Fabric admin wallet
+6. Start the backend with `npm run dev`
+7. Start the frontend with `npm run dev`
+
+## Troubleshooting
+
+- If Fabric calls fail with missing identity errors, delete the wallet folder and run `node enrollAdmin.js` again.
+- If the backend cannot connect to MongoDB, verify `MONGODB_URI` in `Backend/.env`.
+- If chat features fail, check `OPENAI_API_KEY` or `GOOGLE_API_KEY`.
+- If document upload fails, verify `PINATA_API_KEY` and `PINATA_SECRET`.
+- If the frontend cannot reach the backend, confirm the backend is running on `http://localhost:3000`.
