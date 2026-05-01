@@ -1,6 +1,5 @@
 import PatientAppoinmnets from '../components/Appointments/patientappointments';
 import DoctorAppointments from '../components/Appointments/doctorappointments';
-import React, { useState } from 'react';
 export default function AppointmentWrapper() {
   const isDoctor = localStorage.getItem('isDoctor') === 'true';
 

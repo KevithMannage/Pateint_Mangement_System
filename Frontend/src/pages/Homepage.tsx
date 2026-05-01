@@ -430,7 +430,7 @@ const Homepage: React.FC = () => {
               <span className="text-2xl font-bold text-gray-100 tracking-tight">MediSync</span>
             </div>
           <p className="text-gray-500">
-            © 2025 HealthCare Records. Secure healthcare management.
+            © 2026 HealthCare Records. Secure healthcare management.
           </p>
           </div>
         </div>
