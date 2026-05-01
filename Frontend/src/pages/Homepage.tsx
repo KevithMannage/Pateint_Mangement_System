@@ -13,7 +13,6 @@ const YourButton: React.FC<YourButtonProps> = ({ children, className = '', as = 
     'bg-gradient-to-r from-blue-600 to-blue-500 text-white hover:from-blue-700 hover:to-blue-700';
   const fullClass = `${base} ${color} ${className}`;
   if (as === 'link' && to) {
-    // @ts-ignore
     return <Link to={to} className={fullClass}>{children}</Link>;
   }
   if (as === 'a' && to) {
@@ -47,9 +46,7 @@ const YourButton: React.FC<YourButtonProps> = ({ children, className = '', as = 
   }
   return <button className={fullClass} {...props}>{children}</button>;
 };
-import { useState, useEffect } from "react";
 import { 
-  Heart, 
   Shield, 
   Clock, 
   Users, 
