@@ -131,14 +131,14 @@ const Analytics = () => {
     <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
       <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
       <div className="flex items-start justify-center p-6 sm:p-8">
-        <Card className="w-full max-w-5xl rounded-2xl shadow-2xl border border-gray-700/50 bg-gray-800/30 backdrop-blur-lg">
-          <CardHeader className="bg-gradient-to-r from-teal-700 to-emerald-800 text-white p-6 rounded-t-2xl">
-          <CardTitle className="text-2xl font-bold flex items-center gap-3">
-            <TrendingUp className="h-7 w-7" />
+        <div className="w-full max-w-5xl">
+          <div className="p-2 sm:p-0">
+          <CardTitle className="text-2xl font-bold flex items-center gap-3 text-white">
+            <TrendingUp className="h-7 w-7 text-cyan-300" />
             Health Analytics Dashboard
           </CardTitle>
-        </CardHeader>
-        <CardContent className="p-6 sm:p-8">
+        </div>
+        <div className="p-6 sm:p-8">
           {loading ? (
             <div className="flex min-h-[420px] flex-col items-center justify-center gap-4 text-gray-300">
               <Loader2 className="h-10 w-10 animate-spin text-teal-400" />
@@ -382,8 +382,8 @@ const Analytics = () => {
             </TabsContent>
           </Tabs>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       </div>
     </div>
   );

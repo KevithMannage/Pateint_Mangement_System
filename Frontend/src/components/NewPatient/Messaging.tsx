@@ -375,15 +375,15 @@ const Messaging = () => {
      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
       <div className="mx-auto flex w-full max-w-5xl px-4 py-6 md:px-6">
-      <Card className="flex h-[calc(100vh-120px)] min-h-[520px] w-full flex-col rounded-2xl border border-gray-700/50 bg-gray-800/30 shadow-2xl backdrop-blur-lg">
-        <CardHeader className="bg-gradient-to-r from-indigo-700 to-purple-800 text-white p-6 rounded-t-2xl flex-shrink-0">
+      <div className="flex h-[calc(100vh-120px)] min-h-[520px] w-full flex-col">
+        <div className="p-2 sm:p-0 text-white flex-shrink-0">
           <CardTitle className="text-2xl font-bold flex items-center gap-3">
-            <Bot className="h-7 w-7" />
+            <Bot className="h-7 w-7 text-cyan-300" />
             Health Assistant Chat
           </CardTitle>
-        </CardHeader>
+        </div>
 
-        <CardContent className="flex min-h-0 flex-1 flex-col p-0">
+        <div className="flex min-h-0 flex-1 flex-col pt-4">
           <ScrollArea ref={scrollAreaRef} className="min-h-0 flex-1 p-4">
             <div className="space-y-4">
               {messages.map((message) => (
@@ -443,7 +443,7 @@ const Messaging = () => {
             </div>
           </ScrollArea>
 
-          <div className="border-t border-gray-700/50 p-4 flex-shrink-0 bg-gray-800/30 rounded-b-2xl backdrop-blur-lg">
+          <div className="border-t border-gray-700/50 p-4 flex-shrink-0 bg-transparent backdrop-blur-lg">
             <div className="flex gap-2">
               <Input
                 value={newMessage}
@@ -465,8 +465,8 @@ const Messaging = () => {
               This assistant summarizes stored records and appointment data only. It does not diagnose or provide treatment plans.
             </p>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
       </div>
     </div>
   );
