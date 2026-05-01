@@ -243,10 +243,31 @@ const normalizeAvailability = (
     return matchesSearch && matchesSpecialty;
   });
 
+  const visibleDoctors = selectedDoctor
+    ? filteredDoctors.filter((doctor) => doctor.id === selectedDoctor.id)
+    : filteredDoctors;
+
   const getAvailableSlotsForDate = (doctor: UiDoctor | null, date: string) => {
     if (!doctor || !date) return [];
     const dayAvailability = doctor.availability?.find((entry) => entry.date === date);
     return dayAvailability?.slots || [];
+  };
+
+  const handleDoctorSelect = (doctor: UiDoctor) => {
+    setSelectedDoctor(doctor);
+    setSelectedDate(doctor.availability?.[0]?.date || '');
+    setSelectedTime('');
+    setError('');
+    setSuccess('');
+  };
+
+  const resetDoctorSelection = () => {
+    setSelectedDoctor(null);
+    setSelectedDate('');
+    setSelectedTime('');
+    setAppointmentFile(null);
+    setAppointmentDescription('');
+    setError('');
   };
 
   const selectedDoctorSlots = getAvailableSlotsForDate(selectedDoctor, selectedDate);
@@ -508,18 +529,50 @@ const normalizeAvailability = (
                 <p className="text-white mt-3">Loading doctors...</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {filteredDoctors.map((doctor) => (
+              <div className="space-y-4">
+              {selectedDoctor && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4 md:flex-row md:items-center md:justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Selected doctor</p>
+                    <h3 className="mt-1 text-lg font-semibold text-white">{selectedDoctor.name}</h3>
+                    <p className="text-sm text-cyan-100">
+                      {selectedDoctor.specialty}
+                      {selectedDoctor.hospital ? ` • ${selectedDoctor.hospital}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetDoctorSelection}
+                    className="inline-flex items-center justify-center rounded-lg border border-cyan-400/40 px-4 py-2 text-sm font-medium text-cyan-100 transition-colors hover:bg-cyan-500/10"
+                  >
+                    Change doctor
+                  </button>
+                </div>
+              )}
+
+              {selectedDoctor && filteredDoctors.length > 1 && (
+                <p className="text-sm text-cyan-200">
+                  Other doctors are hidden while you complete this booking.
+                </p>
+              )}
+
+              {!selectedDoctor && filteredDoctors.length === 0 && (
+                <div className="rounded-2xl border border-dashed border-cyan-700/40 bg-black/20 p-8 text-center">
+                  <p className="text-white">No doctors match your search.</p>
+                  <p className="mt-2 text-sm text-cyan-300">Try another name or specialty.</p>
+                </div>
+              )}
+
+              <div className={`grid gap-6 ${selectedDoctor ? 'grid-cols-1 max-w-xl mx-auto' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}>
+              {visibleDoctors.map((doctor) => (
                 <div
                   key={doctor.id}
-                  className={`bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border border-white/20 p-6 cursor-pointer transition-all hover:shadow-xl transform hover:-translate-y-1 ${
-                    selectedDoctor?.id === doctor.id ? 'ring-2 ring-cyan-400 bg-cyan-900/20' : ''
+                  className={`bg-black/40 backdrop-blur-lg rounded-2xl shadow-lg border p-6 cursor-pointer transition-all hover:shadow-xl transform hover:-translate-y-1 ${
+                    selectedDoctor?.id === doctor.id
+                      ? 'border-cyan-400 ring-2 ring-cyan-400/70 bg-cyan-900/20 shadow-cyan-900/30'
+                      : 'border-white/20'
                   }`}
-                  onClick={() => {
-                    setSelectedDoctor(doctor);
-                    setSelectedDate(doctor.availability?.[0]?.date || '');
-                    setSelectedTime('');
-                  }}
+                  onClick={() => handleDoctorSelect(doctor)}
                 >
                   <div className="flex items-center mb-4">
                     <img
@@ -528,7 +581,14 @@ const normalizeAvailability = (
                       className="w-16 h-16 rounded-full object-cover mr-4"
                     />
                     <div>
-                      <h3 className="font-semibold text-lg text-white">{doctor.name}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-lg text-white">{doctor.name}</h3>
+                        {selectedDoctor?.id === doctor.id && (
+                          <span className="rounded-full bg-cyan-400/20 px-2 py-1 text-xs font-medium text-cyan-200">
+                            Selected
+                          </span>
+                        )}
+                      </div>
                       <p className="text-white font-medium">{doctor.specialty}</p>
                     </div>
                   </div>
@@ -573,6 +633,7 @@ const normalizeAvailability = (
                   </div>
                 </div>
               ))}
+              </div>
               </div>
             )}
 
@@ -670,14 +731,7 @@ const normalizeAvailability = (
                 {loading ? 'Booking...' : 'Book Appointment'}
               </button>
               <button
-                onClick={() => {
-                  setSelectedDoctor(null);
-                  setSelectedDate('');
-                  setSelectedTime('');
-                  setAppointmentFile(null);
-                  setAppointmentDescription('');
-                  setError('');
-                }}
+                onClick={resetDoctorSelection}
                 disabled={loading}
                 className="px-6 py-3 border border-cyan-700 text-cyan-200 rounded-lg font-medium hover:bg-cyan-900/30 transition-colors disabled:opacity-50"
               >
