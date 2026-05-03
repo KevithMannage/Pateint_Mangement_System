@@ -739,6 +739,106 @@ export const getDashboardStats = async (req, res) => {
   }
 };
 
+export const getRecentActivities = async (req, res) => {
+  try {
+    const doctorId = String(req.user?.userId || '');
+
+    if (!doctorId) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const [appointments, medicalHistories, analytics] = await Promise.all([
+      Appointment.find({ doctorId })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(10)
+        .lean(),
+      Medical.find({ doctor_id: doctorId })
+        .sort({ date: -1, _id: -1 })
+        .limit(10)
+        .lean(),
+      Parameters.find({ updatedBy: doctorId, updatedByRole: 'doctor' })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+    const patientIds = new Set();
+
+    for (const appointment of appointments) {
+      if (appointment.patientId) patientIds.add(String(appointment.patientId));
+    }
+    for (const history of medicalHistories) {
+      if (history.patient_id) patientIds.add(String(history.patient_id));
+    }
+    for (const entry of analytics) {
+      if (entry.patient_id) patientIds.add(String(entry.patient_id));
+    }
+
+    const patients = await Patient.find({ _id: { $in: Array.from(patientIds) } })
+      .select('_id fullname')
+      .lean();
+
+    const patientNameById = new Map(
+      patients.map((patient) => [String(patient._id), patient.fullname || 'Unknown patient'])
+    );
+
+    const appointmentActivities = appointments.map((appointment) => {
+      const status = String(appointment.status || 'PENDING').toUpperCase();
+      let action = 'New appointment scheduled';
+      let type = 'appointment_created';
+
+      if (status === 'COMPLETED') {
+        action = 'Completed appointment';
+        type = 'appointment_completed';
+      } else if (status === 'CONFIRMED') {
+        action = 'Confirmed appointment';
+        type = 'appointment_confirmed';
+      } else if (status === 'CANCELLED') {
+        action = 'Cancelled appointment';
+        type = 'appointment_cancelled';
+      }
+
+      return {
+        type,
+        action,
+        patient: patientNameById.get(String(appointment.patientId)) || 'Unknown patient',
+        occurredAt: appointment.updatedAt || appointment.createdAt || appointment.date,
+      };
+    });
+
+    const medicalActivities = medicalHistories.map((history) => ({
+      type: 'medical_history_updated',
+      action: 'Updated medical history',
+      patient: patientNameById.get(String(history.patient_id)) || 'Unknown patient',
+      occurredAt: history.date,
+    }));
+
+    const analyticsActivities = analytics.map((entry) => ({
+      type: 'patient_analytics_updated',
+      action: 'Updated patient analytics',
+      patient: patientNameById.get(String(entry.patient_id)) || 'Unknown patient',
+      occurredAt: entry.updatedAt || entry.createdAt,
+    }));
+
+    const activities = [
+      ...appointmentActivities,
+      ...medicalActivities,
+      ...analyticsActivities,
+    ]
+      .filter((activity) => activity.occurredAt)
+      .sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime())
+      .slice(0, 5);
+
+    return res.status(200).json({
+      success: true,
+      activities,
+    });
+  } catch (error) {
+    console.error('Error fetching doctor recent activities:', error);
+    return res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
 
 export const refreshToken = (req, res) => {
   const { refreshToken } = req.body;

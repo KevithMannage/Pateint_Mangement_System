@@ -7,6 +7,7 @@ import {
 	updateinformation,
 	getinformation,
 	getDashboardStats,
+	getRecentActivities,
 	refreshToken,
 	searchPatient,
 	getinformationpatient,
@@ -26,6 +27,7 @@ router.post('/resetpassword', resetPassword);
 router.post('/updateinformation', authenticateToken, updateinformation);
 router.get('/getinformation', authenticateToken, getinformation);
 router.get('/dashboard-stats', authenticateToken, getDashboardStats);
+router.get('/recent-activities', authenticateToken, getRecentActivities);
 router.post('/refresh', refreshToken);
 // Login a doctor
 router.post('/login', loginUser);

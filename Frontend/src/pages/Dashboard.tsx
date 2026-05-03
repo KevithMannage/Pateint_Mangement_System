@@ -836,6 +836,21 @@ interface DoctorDashboardStats {
   appointmentsToday: number;
 }
 
+type RecentActivityType =
+  | 'appointment_created'
+  | 'appointment_confirmed'
+  | 'appointment_completed'
+  | 'appointment_cancelled'
+  | 'medical_history_updated'
+  | 'patient_analytics_updated';
+
+interface RecentActivity {
+  type: RecentActivityType;
+  action: string;
+  patient: string;
+  occurredAt: string;
+}
+
 const fileToBase64 = (file) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -854,6 +869,36 @@ const getProfileImageUrl = (profileImage?: string) => {
   return profileImage;
 };
 
+const formatRelativeTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'Recently';
+  }
+
+  const diffMs = Date.now() - date.getTime();
+  const diffMinutes = Math.max(1, Math.floor(diffMs / (1000 * 60)));
+
+  if (diffMinutes < 60) {
+    return `${diffMinutes} minute${diffMinutes === 1 ? '' : 's'} ago`;
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) {
+    return `${diffDays} day${diffDays === 1 ? '' : 's'} ago`;
+  }
+
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
 function Dashboard() {
   const navigate = useNavigate();
   const [user, setUser] = useState<DoctorUser | null>(null);
@@ -868,6 +913,7 @@ function Dashboard() {
     patientsTreated: 0,
     appointmentsToday: 0,
   });
+  const [recentActivities, setRecentActivities] = useState<RecentActivity[]>([]);
 
   const fetchDoctorInfo = async () => {
     try {
@@ -922,6 +968,28 @@ function Dashboard() {
     }
   };
 
+  const fetchRecentActivities = async () => {
+    try {
+      const token = localStorage.getItem('accessToken');
+      if (!token) {
+        return;
+      }
+
+      const res = await fetch('http://localhost:3000/doctor/recent-activities', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.activities)) {
+        setRecentActivities(data.activities);
+      }
+    } catch (error) {
+      console.error('Error fetching recent activities', error);
+    }
+  };
+
   const handleLogout = () => {
     localStorage.clear();
     navigate('/');
@@ -930,6 +998,7 @@ function Dashboard() {
   useEffect(() => {
     fetchDoctorInfo();
     fetchDashboardStats();
+    fetchRecentActivities();
   }, []);
 
   const infoItems = [
@@ -980,11 +1049,17 @@ function Dashboard() {
     { icon: FaCog, label: 'Settings', color: 'from-gray-500 to-gray-600', hoverColor: 'hover:from-gray-600 hover:to-gray-700' },
   ];
 
-  const recentActivities = [
-    { action: 'Completed surgery', patient: 'John Doe', time: '2 hours ago', icon: Activity, color: 'text-green-400' },
-    { action: 'New appointment', patient: 'Jane Smith', time: '4 hours ago', icon: Calendar, color: 'text-blue-400' },
-    { action: 'Updated patient record', patient: 'Mike Johnson', time: '1 day ago', icon: Users, color: 'text-purple-400' },
-  ];
+  const recentActivityMeta: Record<
+    RecentActivityType,
+    { icon: typeof Activity; color: string; bgColor: string }
+  > = {
+    appointment_created: { icon: Calendar, color: 'text-blue-400', bgColor: 'bg-blue-500/20' },
+    appointment_confirmed: { icon: Calendar, color: 'text-cyan-400', bgColor: 'bg-cyan-500/20' },
+    appointment_completed: { icon: CheckCircle, color: 'text-green-400', bgColor: 'bg-green-500/20' },
+    appointment_cancelled: { icon: Clock, color: 'text-red-400', bgColor: 'bg-red-500/20' },
+    medical_history_updated: { icon: Activity, color: 'text-purple-400', bgColor: 'bg-purple-500/20' },
+    patient_analytics_updated: { icon: Users, color: 'text-amber-400', bgColor: 'bg-amber-500/20' },
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900/20 to-slate-900 relative overflow-hidden dark:bg-black">
@@ -1243,29 +1318,38 @@ function Dashboard() {
               >
                 <h3 className="text-2xl font-semibold text-white mb-6">Recent Activity</h3>
                 <div className="space-y-4">
-                  {recentActivities.map((activity, index) => (
-                    <motion.div
-                      key={index}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: 0.1 * index }}
-                      className="flex items-start space-x-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-all duration-200"
-                    >
-                      <div className={`p-2 rounded-lg ${activity.color === 'text-green-400' ? 'bg-green-500/20' : 
-                                     activity.color === 'text-blue-400' ? 'bg-blue-500/20' : 
-                                     'bg-purple-500/20'}`}>
-                        <activity.icon size={16} className={activity.color} />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-white font-medium text-sm">{activity.action}</p>
-                        <p className="text-gray-400 text-sm">{activity.patient}</p>
-                        <div className="flex items-center mt-1">
-                          <Clock size={12} className="text-gray-500 mr-1" />
-                          <span className="text-gray-500 text-xs">{activity.time}</span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  ))}
+                  {recentActivities.length > 0 ? (
+                    recentActivities.map((activity, index) => {
+                      const meta = recentActivityMeta[activity.type] || recentActivityMeta.medical_history_updated;
+                      const Icon = meta.icon;
+
+                      return (
+                        <motion.div
+                          key={`${activity.type}-${activity.patient}-${activity.occurredAt}-${index}`}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.1 * index }}
+                          className="flex items-start space-x-3 p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-all duration-200"
+                        >
+                          <div className={`p-2 rounded-lg ${meta.bgColor}`}>
+                            <Icon size={16} className={meta.color} />
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-white font-medium text-sm">{activity.action}</p>
+                            <p className="text-gray-400 text-sm">{activity.patient}</p>
+                            <div className="flex items-center mt-1">
+                              <Clock size={12} className="text-gray-500 mr-1" />
+                              <span className="text-gray-500 text-xs">{formatRelativeTime(activity.occurredAt)}</span>
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })
+                  ) : (
+                    <div className="rounded-xl bg-white/5 p-4 text-sm text-gray-400">
+                      No recent activity yet.
+                    </div>
+                  )}
                 </div>
               </motion.div>
             </div>
