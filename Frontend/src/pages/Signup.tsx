@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import SignupForm from "../components/Signup/SignupForm";
+import { apiUrl } from "../lib/api";
 import BackgroundDecorations from "../components/Signup/BackgroundDecorations";
 import LogoHeader from "../components/Signup/LogoHeader";
 import LogoHeaderNurse from "../components/Signup/LogoHeaderNurse";
@@ -12,7 +13,7 @@ type SignupProps = {
 };
 
 const Signup = ({
-  signupEndpoint = "http://localhost:3000/doctor/signup",
+  signupEndpoint = apiUrl("/doctor/signup"),
   loginPath = "/login",
   headerVariant = 'doctor',
 }: SignupProps) => {
@@ -128,3 +129,5 @@ const Signup = ({
 }
 
 export default Signup;
+
+

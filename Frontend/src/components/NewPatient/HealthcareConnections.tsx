@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { UserPlus, Trash2, Phone, Mail, Stethoscope, Heart, Search, Eye, Users } from "lucide-react";
 import { useToast } from "../../hooks/use-toast";
 import axios from "axios";
+import { API_BASE_URL as API_BASE } from "../../lib/api";
 
 interface HealthcareProvider {
   id: string;
@@ -50,7 +51,7 @@ const HealthcareConnections = () => {
         return;
       }
 
-      const response = await axios.get("http://localhost:3000/patient/getinformation", {
+      const response = await axios.get(apiUrl("/patient/getinformation"), {
         headers: {
           Authorization: `Bearer ${token}` // Fixed template literal syntax
         }
@@ -387,6 +388,7 @@ export default HealthcareConnections;
 // import { UserPlus, Trash2, Phone, Mail, Stethoscope, Heart, Users } from "lucide-react";
 // import { useToast } from "../../hooks/use-toast";
 // import axios from "axios";
+import { apiUrl } from "../../lib/api";
 
 // interface HealthcareProvider {
 //   id: string;
@@ -429,7 +431,7 @@ export default HealthcareConnections;
 //           return;
 //         }
 
-//         const response = await axios.get("http://localhost:3000/patient/getinformation", {
+//         const response = await axios.get(apiUrl("/patient/getinformation"), {
 //           headers: {
 //             Authorization: `Bearer ${token}`
 //           }
@@ -753,3 +755,4 @@ export default HealthcareConnections;
 // };
 
 // export default HealthcareConnections;
+

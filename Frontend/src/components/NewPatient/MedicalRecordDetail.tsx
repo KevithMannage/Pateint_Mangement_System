@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
+import { apiUrl } from "../../lib/api";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -165,7 +166,7 @@ const MedicalRecordDetail = () => {
         setError("");
         const token = localStorage.getItem("accessToken");
         const response = await axios.get<ApiPatientResponse>(
-          "http://localhost:3000/patient/getinformation",
+          apiUrl("/patient/getinformation"),
           {
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           }
@@ -448,3 +449,5 @@ const MedicalRecordDetail = () => {
 };
 
 export default MedicalRecordDetail;
+
+

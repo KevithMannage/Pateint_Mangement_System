@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { apiUrl } from '../lib/api';
 import DashboardNavbar from '../components/DashboardNavbar';
 import {
   Box,
@@ -155,7 +156,7 @@ export default function DoctorPatientMedicalHistory() {
     try {
       const token = localStorage.getItem('accessToken');
       const response = await axios.get<DoctorPatientInfoResponse>(
-        `http://localhost:3000/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
+        apiUrl(`/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`),
         {
           signal,
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -235,11 +236,11 @@ export default function DoctorPatientMedicalHistory() {
       };
 
       if (editingHistoryId) {
-        await axios.put(`http://localhost:3000/doctor/medicalhistory/${editingHistoryId}`, payload, {
+        await axios.put(apiUrl(`/doctor/medicalhistory/${editingHistoryId}`), payload, {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
       } else {
-        await axios.post(`http://localhost:3000/doctor/medicalhistory`, payload, {
+        await axios.post(apiUrl(`/doctor/medicalhistory`), payload, {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
       }
@@ -265,7 +266,7 @@ export default function DoctorPatientMedicalHistory() {
     try {
       const token = localStorage.getItem('accessToken');
       await axios.post(
-        `http://localhost:3000/doctor/patient-analytics`,
+        apiUrl(`/doctor/patient-analytics`),
         {
           patientNationalId: nationalId,
           ...analyticsForm,
@@ -695,3 +696,5 @@ export default function DoctorPatientMedicalHistory() {
     </div>
   );
 }
+
+

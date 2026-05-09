@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { apiUrl } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 
 import BackgroundDecorations from "../components/Login/BackgroundDecorations";
@@ -34,7 +35,7 @@ const ForgetPassword = () => {
     setErrors({});
     setSuccess("");
     try {
-      const response = await fetch("http://localhost:3000/doctor/forgetpassword", {
+      const response = await fetch(apiUrl("/doctor/forgetpassword"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, phone }),
@@ -114,3 +115,5 @@ const ForgetPassword = () => {
 };
 
 export default ForgetPassword;
+
+

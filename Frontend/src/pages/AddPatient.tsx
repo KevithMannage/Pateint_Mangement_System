@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import DashboardNavbar from '../components/DashboardNavbar';
 import { TextField, Paper, Typography, Box, Button } from '@mui/material';
 import axios from 'axios';
+import { apiUrl } from '../lib/api';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 // Define a simplified Patient type
@@ -43,7 +44,7 @@ function AddPatient() {
       try {
         const token = localStorage.getItem('accessToken');
         const response = await axios.get(
-          `http://localhost:3000/doctor/searchpatient?id=${encodeURIComponent(queryId)}`,
+          apiUrl(`/doctor/searchpatient?id=${encodeURIComponent(queryId)}`),
           {
             signal: controller.signal,
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -215,3 +216,5 @@ function AddPatient() {
 }
 
 export default AddPatient;
+
+

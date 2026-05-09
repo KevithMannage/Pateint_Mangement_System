@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { Box, Paper, Typography } from '@mui/material';
+import { apiUrl } from '../lib/api';
 
 type PatientDetails = {
   _id: string;
@@ -25,7 +26,7 @@ function PatientInfo() {
   useEffect(() => {
     const fetchPatient = async () => {
       try {
-        const response = await axios.get(`http://localhost:3000/patient/getinformation?id=${id}`, {
+        const response = await axios.get(apiUrl(`/patient/getinformation?id=${id}`), {
           headers: {
             Authorization: `Bearer ${localStorage.getItem('token')}`, // or use context if you store it differently
           },
@@ -62,3 +63,5 @@ function PatientInfo() {
 }
 
 export default PatientInfo;
+
+

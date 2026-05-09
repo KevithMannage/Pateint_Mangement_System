@@ -1,9 +1,10 @@
 import Signup from './Signup';
+import { apiUrl } from '../lib/api';
 
 const NurseSignup = () => {
   return (
     <Signup
-      signupEndpoint="http://localhost:3000/nurse/signup"
+      signupEndpoint={apiUrl("/nurse/signup")}
       headerVariant="nurse"
       loginPath="/nurse/login"
     />
@@ -11,3 +12,5 @@ const NurseSignup = () => {
 };
 
 export default NurseSignup;
+
+

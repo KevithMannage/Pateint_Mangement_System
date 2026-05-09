@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { TrendingUp, Heart, Droplets, Weight, Ruler, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import DashboardNavbar from "../Patientnavbar";
+import { apiUrl } from "../../lib/api";
 
 type PatientParameters = {
   _id?: string;
@@ -38,7 +39,7 @@ const Analytics = () => {
           return;
         }
 
-        const response = await fetch("http://localhost:3000/patient/getinformation", {
+        const response = await fetch(apiUrl("/patient/getinformation"), {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -390,3 +391,5 @@ const Analytics = () => {
 };
 
 export default Analytics;
+
+

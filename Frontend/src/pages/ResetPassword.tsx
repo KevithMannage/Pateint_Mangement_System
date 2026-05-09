@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { apiUrl } from "../lib/api";
 import { useNavigate } from "react-router-dom";
 import BackgroundDecorations from "../components/Login/BackgroundDecorations";
 
@@ -32,7 +33,7 @@ const ResetPassword = () => {
     setErrors({});
     setSuccess("");
     try {
-      const response = await fetch("http://localhost:3000/doctor/resetpassword", {
+      const response = await fetch(apiUrl("/doctor/resetpassword"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ otp, newpassword: newPassword }),
@@ -112,3 +113,5 @@ const ResetPassword = () => {
 };
 
 export default ResetPassword;
+
+

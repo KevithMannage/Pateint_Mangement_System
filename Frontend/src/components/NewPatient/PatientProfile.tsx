@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useToast } from "../../hooks/use-toast";
+import { apiUrl } from "../../lib/api";
 
 interface PatientUser {
   _id?: string;
@@ -304,7 +305,7 @@ const PatientProfile = () => {
         return;
       }
 
-      const res = await fetch("http://localhost:3000/patient/getinformation", {
+      const res = await fetch(apiUrl("/patient/getinformation"), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -340,7 +341,7 @@ const PatientProfile = () => {
 
     try {
       const token = localStorage.getItem("accessToken");
-      const res = await fetch("http://localhost:3000/patient/updatepatientprofile", {
+      const res = await fetch(apiUrl("/patient/updatepatientprofile"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -520,3 +521,5 @@ const PatientProfile = () => {
 };
 
 export default PatientProfile;
+
+

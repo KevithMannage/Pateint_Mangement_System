@@ -1,5 +1,6 @@
 import { FaUser, FaEnvelope, FaPhone, FaLock, FaEye, FaEyeSlash, FaCheck, FaSpinner } from "react-icons/fa";
 import axios from "axios"; // Make sure axios is imported
+import { apiUrl } from "../../lib/api";
 
 interface SignupFormProps {
   name: string;
@@ -69,7 +70,7 @@ const SignupFormPatient = ({
     setErrors({}); // Clear previous errors
 
     try {
-      const response = await axios.post("http://localhost:3000/patient/signup", {
+      const response = await axios.post(apiUrl("/patient/signup"), {
         fullname: name,
         phone: phoneNumber,
         email,
@@ -330,3 +331,5 @@ const SignupFormPatient = ({
 };
 
 export default SignupFormPatient;
+
+

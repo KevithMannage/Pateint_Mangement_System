@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { apiUrl, assetUrl } from '../lib/api';
 import DashboardNavbar from '../components/DashboardNavbar';
 import { Box, Paper, Typography, Button, CircularProgress } from '@mui/material';
 
@@ -61,7 +62,7 @@ const getProfileImageUrl = (profileImage?: string) => {
   if (!profileImage || profileImage === 'undefined') return '';
   if (profileImage.startsWith('data:image')) return profileImage;
   if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
-  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+  return assetUrl(profileImage);
 };
 
 export default function DoctorPatientProfile() {
@@ -88,7 +89,7 @@ export default function DoctorPatientProfile() {
       try {
         const token = localStorage.getItem('accessToken');
         const response = await axios.get<DoctorPatientInfoResponse>(
-          `http://localhost:3000/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
+          apiUrl(`/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`),
           {
             signal: controller.signal,
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -330,3 +331,5 @@ export default function DoctorPatientProfile() {
     </div>
   );
 }
+
+

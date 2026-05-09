@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { apiUrl, assetUrl } from '../lib/api';
 import {
   Activity,
   Calendar,
@@ -107,7 +108,7 @@ const getProfileImageUrl = (profileImage?: string) => {
   if (!profileImage || profileImage === 'undefined') return '';
   if (profileImage.startsWith('data:image')) return profileImage;
   if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
-  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+  return assetUrl(profileImage);
 };
 
 const getDocumentUrl = (cid?: string) => {
@@ -248,7 +249,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 
         if (isDoctorView || roleFromToken === 'doctor') {
           const response = await axios.get<DoctorPatientResponse>(
-            `http://localhost:3000/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
+            apiUrl(`/doctor/getinformationpatient?id=${encodeURIComponent(nationalId)}`),
             {
               signal: controller.signal,
               headers,
@@ -262,7 +263,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
           setRecords(response.data.records || []);
         } else {
           const response = await axios.get<CurrentPatientResponse>(
-            'http://localhost:3000/patient/getinformation',
+            apiUrl('/patient/getinformation'),
             {
               signal: controller.signal,
               headers,
@@ -279,7 +280,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
         if (loadedPatient?._id) {
           if (isDoctorView && doctorIdFromToken) {
             const emergencyViewResponse = await axios.post<EmergencyViewResponse>(
-              'http://localhost:3000/records/emergency/view',
+              apiUrl('/records/emergency/view'),
               {
                 patientId: loadedPatient._id,
                 doctorId: doctorIdFromToken,
@@ -298,7 +299,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
             );
           } else {
             const medicalRecordResponse = await axios.get<UploadedMedicalRecord[]>(
-              `http://localhost:3000/records?patientId=${encodeURIComponent(loadedPatient._id)}`,
+              apiUrl(`/records?patientId=${encodeURIComponent(loadedPatient._id)}`),
               {
                 signal: controller.signal,
                 headers,
@@ -835,3 +836,5 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
 };
 
 export default PatientProfile;
+
+

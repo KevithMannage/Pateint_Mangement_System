@@ -218,6 +218,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import axios from "axios";
+import { apiUrl } from "../../lib/api";
 import {
   Card, CardContent, CardHeader, CardTitle
 } from "../../components/ui/card";
@@ -302,7 +303,7 @@ const Messaging = () => {
     setIsTyping(true);
 
     try {
-      const res = await axios.post('http://localhost:3000/chat/chat', {
+      const res = await axios.post(apiUrl('/chat/chat'), {
         prompt: userMessage.content,
         patientId,
         sessionId: chatSessionIdRef.current,
@@ -473,3 +474,5 @@ const Messaging = () => {
 };
 
 export default Messaging;
+
+

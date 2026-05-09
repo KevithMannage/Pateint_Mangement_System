@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, FileText, Download, Eye, Filter, Search, Activity, Heart, Thermometer } from 'lucide-react';
 import DashboardNavbar from '../Patientnavbar';
+import { API_BASE_URL as API_BASE } from '../../lib/api';
 
-const API_BASE_URL = 'http://localhost:3000';
+const API_BASE_URL = API_BASE;
 
 type ApiMedicalRecord = {
   _id?: string;
@@ -448,3 +449,4 @@ const PatientHealthRecords = () => {
 };
 
 export default PatientHealthRecords;
+

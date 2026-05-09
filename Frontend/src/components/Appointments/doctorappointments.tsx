@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Calendar, Clock, User, Phone, Mail, Check, X, AlertCircle, Search, Filter } from 'lucide-react';
 import DashboardNavbar from "../DashboardNavbar";
+import { API_BASE_URL as API_BASE } from "../../lib/api";
 
-const API_BASE_URL = 'http://localhost:3000';
+const API_BASE_URL = API_BASE;
 
 type AppointmentRecord = {
   _id?: string;
@@ -492,3 +493,5 @@ const DoctorAppointmentDashboard = () => {
 };
 
 export default DoctorAppointmentDashboard;
+
+

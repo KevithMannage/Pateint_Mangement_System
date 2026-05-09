@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { apiUrl, assetUrl } from '../lib/api';
 import { Box, Paper, Typography, Button, CircularProgress, TextField } from '@mui/material';
 import { Activity, FileText, HeartPulse, Mail, Phone, ShieldCheck, Upload, UserRound } from 'lucide-react';
 import NurseNavbar from '../components/NurseNavbar';
@@ -61,7 +62,7 @@ const getProfileImageUrl = (profileImage?: string) => {
   if (!profileImage || profileImage === 'undefined') return '';
   if (profileImage.startsWith('data:image')) return profileImage;
   if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
-  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+  return assetUrl(profileImage);
 };
 
 export default function NursePatientProfile() {
@@ -107,7 +108,7 @@ export default function NursePatientProfile() {
     try {
       const token = localStorage.getItem('accessToken');
       const response = await axios.get<NursePatientInfoResponse>(
-        `http://localhost:3000/nurse/getinformationpatient?id=${encodeURIComponent(nationalId)}`,
+        apiUrl(`/nurse/getinformationpatient?id=${encodeURIComponent(nationalId)}`),
         {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         }
@@ -143,7 +144,7 @@ export default function NursePatientProfile() {
     try {
       const token = localStorage.getItem('accessToken');
       await axios.post(
-        `http://localhost:3000/nurse/patient-analytics`,
+        apiUrl(`/nurse/patient-analytics`),
         { patientNationalId: nationalId, ...analyticsForm },
         { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
       );
@@ -182,7 +183,7 @@ export default function NursePatientProfile() {
       formData.append('recordType', reportForm.recordType);
       formData.append('description', reportForm.description.trim());
 
-      const response = await fetch('http://localhost:3000/records', {
+      const response = await fetch(apiUrl('/records'), {
         method: 'POST',
         body: formData,
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -513,3 +514,5 @@ export default function NursePatientProfile() {
     </div>
   );
 }
+
+

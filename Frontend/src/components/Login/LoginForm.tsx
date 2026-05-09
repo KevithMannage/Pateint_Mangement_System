@@ -1,6 +1,8 @@
 import { useState } from "react";
 import axios from "axios";
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaSpinner } from "react-icons/fa";
+import { apiUrl } from "../../lib/api";
+import { apiUrl } from "../../lib/api";
 
 type LoginFormProps = {
   navigateToDashboard: (role: 'doctor' | 'patient' | 'nurse') => void;
@@ -32,10 +34,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
     try {
       const endpoint =
         userType === 'doctor'
-          ? "http://localhost:3000/doctor/login"
+          ? apiUrl("/doctor/login")
           : userType === 'nurse'
-            ? "http://localhost:3000/nurse/login"
-            : "http://localhost:3000/patient/login";
+            ? apiUrl("/nurse/login")
+            : apiUrl("/patient/login");
       const response = await axios.post(endpoint, {
         email,
         password,
@@ -221,5 +223,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
 };
 
 export default LoginForm;
+
 
 

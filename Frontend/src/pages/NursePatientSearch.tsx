@@ -4,6 +4,7 @@ import axios from 'axios';
 import { TextField, Paper, Typography, Box, Button } from '@mui/material';
 import { Search, UserRound, FileText, Activity, ArrowRight } from 'lucide-react';
 import NurseNavbar from '../components/NurseNavbar';
+import { apiUrl } from '../lib/api';
 
 type RawPatient = {
   _id: string;
@@ -44,7 +45,7 @@ export default function NursePatientSearch() {
       try {
         const token = localStorage.getItem('accessToken');
         const response = await axios.get(
-          `http://localhost:3000/nurse/searchpatient?id=${encodeURIComponent(queryId)}`,
+          apiUrl(`/nurse/searchpatient?id=${encodeURIComponent(queryId)}`),
           {
             signal: controller.signal,
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -267,3 +268,5 @@ export default function NursePatientSearch() {
     </div>
   );
 }
+
+

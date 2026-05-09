@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { FaEnvelope, FaPhone, FaHospital, FaIdCard, FaUserShield, FaCog, FaUserNurse } from 'react-icons/fa';
 import { CheckCircle, HeartPulse, Users, Calendar, ClipboardList, Clock, ArrowRight, Star } from 'lucide-react';
 import DashboardNavbar from '../components/NurseNavbar';
+import { apiUrl, assetUrl } from '../lib/api';
 
 interface NurseUser {
   _id?: string;
@@ -24,7 +25,7 @@ const getProfileImageUrl = (profileImage?: string) => {
   if (!profileImage || profileImage === 'undefined') return '';
   if (profileImage.startsWith('data:image')) return profileImage;
   if (profileImage.startsWith('http://') || profileImage.startsWith('https://')) return profileImage;
-  return `http://localhost:3000/${profileImage.replace(/^\/+/, '')}`;
+  return assetUrl(profileImage);
 };
 
 const NurseDashboard = () => {
@@ -43,7 +44,7 @@ const NurseDashboard = () => {
         return;
       }
 
-      const res = await fetch('http://localhost:3000/nurse/getinformation', {
+      const res = await fetch(apiUrl('/nurse/getinformation'), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -268,3 +269,5 @@ const NurseDashboard = () => {
 };
 
 export default NurseDashboard;
+
+

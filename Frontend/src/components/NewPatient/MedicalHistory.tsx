@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react";
 import DashboardNavbar from "../Patientnavbar";
+import { apiUrl } from "../../lib/api";
 
 interface MedicalRecord {
   id: string;
@@ -43,7 +44,7 @@ const MedicalHistory = () => {
         }
 
         const response = await axios.get(
-          "http://localhost:3000/patient/getinformation",
+          apiUrl("/patient/getinformation"),
           {
             headers: {
               Authorization: `Bearer ${token}`,
@@ -293,3 +294,5 @@ const MedicalHistory = () => {
 };
 
 export default MedicalHistory;
+
+

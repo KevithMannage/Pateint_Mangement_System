@@ -1,5 +1,6 @@
 import { FaUser, FaEnvelope, FaPhone, FaLock, FaEye, FaEyeSlash, FaCheck, FaSpinner } from "react-icons/fa";
 import axios from "axios"; // Make sure axios is imported
+import { apiUrl } from "../../lib/api";
 
 interface SignupFormProps {
   name: string;
@@ -55,7 +56,7 @@ const SignupForm = ({
   focusedField,
   setFocusedField,
   navigate,
-  signupEndpoint = "http://localhost:3000/doctor/signup",
+  signupEndpoint = apiUrl("/doctor/signup"),
   loginPath = "/login",
 }: SignupFormProps) => {
   const isFormInvalid =
@@ -334,3 +335,5 @@ const SignupForm = ({
 };
 
 export default SignupForm;
+
+

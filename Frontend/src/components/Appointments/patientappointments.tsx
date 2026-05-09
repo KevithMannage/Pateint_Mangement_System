@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Calendar, Clock, User, MapPin, Mail, Star, Filter, Search, Plus, Upload, AlertCircle, CheckCircle } from 'lucide-react';
 import DashboardNavbar from "../Patientnavbar";
+import { API_BASE_URL as API_BASE } from "../../lib/api";
 
-const API_BASE_URL = 'http://localhost:3000';
+const API_BASE_URL = API_BASE;
 
 type ApiDoctor = {
   _id: string;
@@ -881,3 +882,5 @@ const normalizeAvailability = (
 };
 
 export default HealthcareAppointments;
+
+
