@@ -46,7 +46,7 @@ jobs:
           github_id_token: ${{ steps.idtoken.outputs.result }}
           ###### End of Repository/Build Configurations ######
         env:
-          VITE_API_BASE_URL: http://20.235.20.113
+          VITE_API_BASE_URL: https://20.235.20.113
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
