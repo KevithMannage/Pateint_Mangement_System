@@ -512,7 +512,7 @@
 //   );
 // }
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { BrowserProvider, Contract } from 'ethers';
 
 declare global {
@@ -530,8 +530,6 @@ const HealthcareRecordsABI = [
 const contractAddress = "0x4f540EA0f0834E96A6dD67778377F466d3C35B94";
 
 export default function Healthcare() {
-  const [provider, setProvider] = useState<BrowserProvider | null>(null);
-  const [signer, setSigner] = useState<any>(null);
   const [contract, setContract] = useState<Contract | null>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -539,15 +537,9 @@ export default function Healthcare() {
 
   // Separate patient IDs for add and fetch
   const [fetchPatientID, setFetchPatientID] = useState('');
-  const [addPatientID, setAddPatientID] = useState('1');
 
-  const [patientName, setPatientName] = useState('');
-  const [diagnosis, setDiagnosis] = useState('');
-  const [treatment, setTreatment] = useState('');
   const [patientRecords, setPatientRecords] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-
-  const [providerAddress, setProviderAddress] = useState('');
 
   useEffect(() => {
     const connectWallet = async () => {
@@ -564,8 +556,6 @@ export default function Healthcare() {
 
           const ownerAddress = await healthcareContract.getOwner();
 
-          setProvider(newProvider);
-          setSigner(newSigner);
           setContract(healthcareContract);
           setAccount(userAddress);
           setIsOwner(userAddress.toLowerCase() === ownerAddress.toLowerCase());

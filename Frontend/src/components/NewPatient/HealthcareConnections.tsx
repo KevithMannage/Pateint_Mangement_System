@@ -5,10 +5,9 @@ import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../../components/ui/dialog";
-import { UserPlus, Trash2, Phone, Mail, Stethoscope, Heart, Search, Eye, Users } from "lucide-react";
+import { UserPlus, Trash2, Phone, Mail, Stethoscope, Heart, Eye, Users } from "lucide-react";
 import { useToast } from "../../hooks/use-toast";
 import axios from "axios";
-import { API_BASE_URL as API_BASE } from "../../lib/api";
 
 interface HealthcareProvider {
   id: string;
@@ -22,7 +21,6 @@ interface HealthcareProvider {
 
 const HealthcareConnections = () => {
   const { toast } = useToast();
-  const [searchTerm, setSearchTerm] = useState("");
   const [connections, setConnections] = useState<HealthcareProvider[]>([]);
   const [newConnection, setNewConnection] = useState({
     name: "",
@@ -70,10 +68,10 @@ const HealthcareConnections = () => {
           email: data.email || ""
         }));
 
-        setConnections(prev => {
+        setConnections((prev: HealthcareProvider[]) => {
           // Merge new providers, avoiding duplicates by email
           const newProviders = mappedProviders.filter(
-            newProvider => !prev.some(c => c.email === newProvider.email && newProvider.email)
+            newProvider => !prev.some((c: HealthcareProvider) => c.email === newProvider.email && newProvider.email)
           );
           return [...prev, ...newProviders];
         });
@@ -138,7 +136,7 @@ const HealthcareConnections = () => {
       id: Date.now().toString()
     };
 
-    setConnections(prev => [...prev, connection]);
+    setConnections((prev: HealthcareProvider[]) => [...prev, connection]);
     setNewConnection({
       name: "",
       type: "doctor",
@@ -156,8 +154,8 @@ const HealthcareConnections = () => {
   };
 
   const handleRemoveConnection = (id: string) => {
-    const connection = connections.find(c => c.id === id);
-    setConnections(prev => prev.filter(c => c.id !== id));
+    const connection = connections.find((c: HealthcareProvider) => c.id === id);
+    setConnections((prev: HealthcareProvider[]) => prev.filter((c: HealthcareProvider) => c.id !== id));
     
     toast({
       title: "Connection Removed",
@@ -165,11 +163,11 @@ const HealthcareConnections = () => {
     });
   };
 
-  const filteredConnections = connections.filter(connection =>
-    connection.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    connection.type.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (connection.specialty && connection.specialty.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    connection.hospital.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredConnections = connections.filter((connection: HealthcareProvider) =>
+    connection.name.toLowerCase().includes("") ||
+    connection.type.toLowerCase().includes("") ||
+    (connection.specialty && connection.specialty.toLowerCase().includes("")) ||
+    connection.hospital.toLowerCase().includes("")
   );
 
   return (
@@ -294,8 +292,8 @@ const HealthcareConnections = () => {
           ) : filteredConnections.length === 0 ? (
             <div className="text-center py-12 text-gray-500 bg-gray-50 rounded-lg border border-gray-100">
               <Stethoscope className="h-16 w-16 mx-auto mb-4 opacity-40 text-gray-400" />
-              <p className="text-lg font-semibold mb-2">{searchTerm ? 'No connections found matching your search.' : 'No healthcare connections yet.'}</p>
-              <p className="text-sm text-gray-500">{searchTerm ? 'Try adjusting your search terms or add a new connection.' : 'Add your doctors, nurses, and other healthcare providers to get started.'}</p>
+              <p className="text-lg font-semibold mb-2">No healthcare connections yet.</p>
+              <p className="text-sm text-gray-500">Add your doctors, nurses, and other healthcare providers to get started.</p>
               <Button 
                 onClick={() => setIsDialogOpen(true)} 
                 className="mt-6 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-md shadow-md transition-all duration-200"
@@ -306,7 +304,7 @@ const HealthcareConnections = () => {
             </div>
           ) : (
             <div className="grid gap-4">
-              {filteredConnections.map((connection) => (
+              {filteredConnections.map((connection: HealthcareProvider) => (
                 <Card 
                   key={connection.id} 
                   className="border-l-4 border-blue-500 rounded-lg shadow-sm hover:shadow-md transition-shadow duration-300 ease-in-out bg-white"

@@ -32,7 +32,6 @@ const Signup = ({
   };
   
   const [errors, setErrors] = useState<SignupErrors>({});
-  const [passwordStrength, setPasswordStrength] = useState(""); // Not used, can be removed
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isNameValid, setIsNameValid] = useState(false);
@@ -108,7 +107,7 @@ const Signup = ({
           setConfirmPassword={setConfirmPassword}
           errors={errors}
           setErrors={setErrors}
-          passwordStrength={passwordStrength}
+          passwordStrength={""}
           getPasswordStrengthColor={getPasswordStrengthColor}
           showPassword={showPassword}
           setShowPassword={setShowPassword}

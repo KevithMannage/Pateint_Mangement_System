@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Heart, Activity, Droplets, Zap, TrendingUp, Info } from 'lucide-react';
+import { Heart, Activity, Droplets, TrendingUp, Info } from 'lucide-react';
 
 const VitalsGrid = () => {
   const [hoveredVital, setHoveredVital] = useState<string | null>(null);

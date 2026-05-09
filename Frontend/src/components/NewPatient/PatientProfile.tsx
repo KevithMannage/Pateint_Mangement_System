@@ -12,7 +12,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  Save,
   User,
   X,
 } from "lucide-react";

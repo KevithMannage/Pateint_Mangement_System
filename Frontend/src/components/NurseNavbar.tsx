@@ -1,5 +1,5 @@
-import React from "react";
 import { NavLink } from "react-router-dom";
+import { type Dispatch, type SetStateAction } from "react";
 
 const navItems = [
   { label: 'Dashboard', to: '/nurse/dashboard' },
@@ -7,7 +7,7 @@ const navItems = [
 
 ];
 
-const DashboardNavbar = ({ menuOpen, setMenuOpen }) => (
+const DashboardNavbar = ({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: Dispatch<SetStateAction<boolean>> }) => (
   <header className="border-b border-gray-900 bg-black/60 backdrop-blur-xl sticky top-0 z-40 shadow-lg">
     <div className="container mx-auto px-4 py-3 flex items-center justify-between min-h-[64px]">
       <div className="flex items-center space-x-2">

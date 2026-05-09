@@ -1,7 +1,7 @@
 
 import  Newdoctor from "./Dashboard";
 import NewPatient from "./NewPatient";
-import React from 'react';
+// Empty
 import NurseDashboard from "./NurseDashboard";
 export default function DashboardWrapper() {
   const userRole = localStorage.getItem('userRole');

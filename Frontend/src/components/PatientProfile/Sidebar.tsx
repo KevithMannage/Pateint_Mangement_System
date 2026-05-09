@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { 
   LayoutDashboard, 
@@ -8,8 +7,7 @@ import {
   Settings, 
   Menu,
   X,
-  Clock,
-  Bell
+  Clock
 } from 'lucide-react';
 
 interface SidebarProps {

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { BrowserProvider, Contract } from 'ethers';
-import { ArrowLeft, Shield, User, FileText, Plus, Hospital, UserPlus, Activity } from 'lucide-react';
+import { Shield, User, FileText, Plus, Hospital, UserPlus, Activity } from 'lucide-react';
 import HealthcareRecordsABI from "./HealthcareRecordsABI.json";
 
 declare global {
@@ -12,8 +12,6 @@ declare global {
 const contractAddress = "0x4f540EA0f0834E96A6dD67778377F466d3C35B94";
 
 export default function Healthcare() {
-  const [provider, setProvider] = useState<BrowserProvider | null>(null);
-  const [signer, setSigner] = useState<any>(null);
   const [contract, setContract] = useState<any>(null);
   const [account, setAccount] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState<boolean>(false);
@@ -37,8 +35,6 @@ export default function Healthcare() {
         const healthcareContract = new Contract(contractAddress, HealthcareRecordsABI, newSigner);
         const ownerAddress = await healthcareContract.getOwner();
 
-        setProvider(newProvider);
-        setSigner(newSigner);
         setContract(healthcareContract);
         setAccount(userAddress);
         setIsOwner(userAddress.toLowerCase() === ownerAddress.toLowerCase());
@@ -98,10 +94,6 @@ export default function Healthcare() {
     } catch (error) {
       console.error("Error authorizing provider:", error);
     }
-  };
-
-  const handleBackToDashboard = () => {
-    window.location.href = '/dashboard';
   };
 
   return (

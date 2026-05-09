@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Edit, 
@@ -10,8 +10,7 @@ import {
   Activity, 
   MapPin, 
   Hash,
-  CheckCircle,
-  AlertCircle
+  CheckCircle
 } from 'lucide-react';
 
 interface PatientHeaderProps {

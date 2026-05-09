@@ -1,4 +1,3 @@
-import React from 'react';
 import { motion } from 'framer-motion';
 import { Mail, User, Calendar, Droplets, Activity, MapPin, Clock } from 'lucide-react';
 

@@ -2,7 +2,6 @@ import { useState } from "react";
 import axios from "axios";
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaSpinner } from "react-icons/fa";
 import { apiUrl } from "../../lib/api";
-import { apiUrl } from "../../lib/api";
 
 type LoginFormProps = {
   navigateToDashboard: (role: 'doctor' | 'patient' | 'nurse') => void;

@@ -1,13 +1,27 @@
-import React, { useState } from 'react';
-import { Calendar, FileText, Download, Eye, Filter, Search, Plus, Edit3, AlertTriangle, CheckCircle, Clock, User, Phone, Mail, MapPin, Activity, Heart, Thermometer, Weight, Stethoscope, Clipboard, Brain, Pill } from 'lucide-react';
+import { useState } from 'react';
+import { Calendar, FileText, Download, Eye, Filter, Search, Plus, Edit3, AlertTriangle, Clock, Phone, Mail, MapPin, Stethoscope, Clipboard, Brain, Pill } from 'lucide-react';
 import DashboardNavbar from '../DashboardNavbar';
+
+type Report = {
+  id: number;
+  title: string;
+  date: string;
+  type: string;
+  doctor: string;
+  status: string;
+  priority: string;
+  summary: string;
+  results: Record<string, unknown>;
+  notes: string;
+  followUp: string;
+  attachments: string[];
+};
 
 const DoctorPatientRecords = () => {
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedRecord, setSelectedRecord] = useState(null);
+  const [selectedRecord, setSelectedRecord] = useState<Report | null>(null);
   const [activeTab, setActiveTab] = useState('records');
-  const [showAddRecord, setShowAddRecord] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // Patient information
   const patientInfo = {
@@ -134,7 +148,7 @@ const DoctorPatientRecords = () => {
     }
   ];
 
-  const getStatusColor = (status) => {
+  const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'completed': return 'bg-green-100 text-green-800';
       case 'pending': return 'bg-yellow-100 text-yellow-800';
@@ -144,7 +158,7 @@ const DoctorPatientRecords = () => {
     }
   };
 
-  const getPriorityColor = (priority) => {
+  const getPriorityColor = (priority: string) => {
     switch (priority.toLowerCase()) {
       case 'urgent': return 'bg-red-100 text-red-800 border-red-200';
       case 'important': return 'bg-orange-100 text-orange-800 border-orange-200';
@@ -153,7 +167,7 @@ const DoctorPatientRecords = () => {
     }
   };
 
-  const getTypeIcon = (type) => {
+  const getTypeIcon = (type: string) => {
     switch (type.toLowerCase()) {
       case 'physical exam': return <Stethoscope className="w-5 h-5 text-blue-600" />;
       case 'laboratory': return <FileText className="w-5 h-5 text-purple-600" />;
@@ -197,7 +211,6 @@ const DoctorPatientRecords = () => {
             </div>
             <div className="flex gap-3">
               <button 
-                onClick={() => setShowAddRecord(true)}
                 className="px-4 py-2 bg-white/20 text-white rounded-lg hover:bg-white/30 transition-colors flex items-center gap-2 shadow"
               >
                 <Plus className="w-4 h-4" />
@@ -512,7 +525,7 @@ const DoctorPatientRecords = () => {
                               <span className="text-gray-300 font-medium capitalize">
                                 {key.replace(/([A-Z])/g, ' $1')}
                               </span>
-                              <span className="text-white font-semibold">{value}</span>
+                              <span className="text-white font-semibold">{String(value)}</span>
                             </div>
                           ))}
                         </div>
@@ -523,7 +536,7 @@ const DoctorPatientRecords = () => {
                       <div>
                         <h3 className="text-lg font-semibold text-white mb-3">Attachments</h3>
                         <div className="space-y-2">
-                          {selectedRecord.attachments.map((attachment, index) => (
+                          {selectedRecord.attachments.map((attachment: string, index: number) => (
                             <div key={index} className="flex items-center justify-between p-3 border border-white/20 rounded-lg">
                               <div className="flex items-center gap-3">
                                 <FileText className="w-5 h-5 text-cyan-200" />

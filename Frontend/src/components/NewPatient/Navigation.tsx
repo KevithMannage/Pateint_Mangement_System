@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Button } from "../../components/ui/button";
-import { User, FileText, Users, Heart, TrendingUp, MessageCircle,FileBarChart } from "lucide-react";
+import { User, FileText, Users, TrendingUp, MessageCircle } from "lucide-react";
 
 interface NavigationProps {
   activeTab: string;

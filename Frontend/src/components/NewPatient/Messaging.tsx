@@ -220,7 +220,7 @@ import { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import { apiUrl } from "../../lib/api";
 import {
-  Card, CardContent, CardHeader, CardTitle
+  CardTitle
 } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";

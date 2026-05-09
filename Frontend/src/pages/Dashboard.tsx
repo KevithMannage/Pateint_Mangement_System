@@ -335,8 +335,8 @@ interface RecentActivity {
   occurredAt: string;
 }
 
-const fileToBase64 = (file) =>
-  new Promise((resolve, reject) => {
+const fileToBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
     reader.onerror = reject;
@@ -391,7 +391,6 @@ function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
-  const [editError, setEditError] = useState("");
   const [dashboardStats, setDashboardStats] = useState<DoctorDashboardStats>({
     patientCount: 0,
     patientsTreated: 0,
@@ -620,12 +619,11 @@ function Dashboard() {
 
               <EditDetailsModal
                 open={editOpen}
-                onClose={() => { setEditOpen(false); setEditError(""); }}
+                onClose={() => { setEditOpen(false); }}
                 user={user}
                 loading={editLoading}
                 onSave={async (form) => {
                   setEditLoading(true);
-                  setEditError("");
                   try {
                     const token = localStorage.getItem('accessToken');
                     const res = await fetch(apiUrl('/doctor/updateinformation'), {
@@ -641,10 +639,10 @@ function Dashboard() {
                       setEditOpen(false);
                       await fetchDoctorInfo();
                     } else {
-                      setEditError(data.message || 'Failed to update details');
+                      console.error('Failed to update details:', data.message);
                     }
                   } catch (err) {
-                    setEditError('Error updating details');
+                    console.error('Error updating details:', err);
                   } finally {
                     setEditLoading(false);
                   }
@@ -780,7 +778,7 @@ function Dashboard() {
                   <ArrowRight className="w-5 h-5 text-gray-400" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {quickActions.map((action, index) => (
+                  {quickActions.map((action) => (
                     <motion.button
                       key={action.label}
                       whileHover={{ scale: 1.02 }}
