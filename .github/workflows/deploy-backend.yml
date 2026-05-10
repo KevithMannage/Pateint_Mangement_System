@@ -7,6 +7,7 @@ on:
     paths:
       - 'Backend/**'
       - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -25,5 +26,5 @@ jobs:
             git pull origin main
             cd ~/Patient_Management_System/Backend
             npm install
-            pm2 restart patient-backend
+            pm2 restart patient-backend --update-env
             pm2 save

@@ -2,11 +2,13 @@ name: Deploy Chaincode
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - 'Contract/**'
       - 'chaincode-version.json'
       - '.github/workflows/deploy-chaincode.yml'
+  workflow_dispatch:
 
 jobs:
   deploy:
