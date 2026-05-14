@@ -1,120 +1,79 @@
 # Patient Management System
 
-## 🏥 Patient Management System (Blockchain-Enabled Healthcare Platform)
+> A full-stack, blockchain-integrated healthcare platform for secure, auditable, and intelligent hospital management.
 
-## 📌 Project Overview
+---
 
-The Patient Management System is a full-stack, blockchain-integrated healthcare platform designed to securely manage patient records, medical history, appointments, and healthcare workflows across hospitals.
+## Overview
 
-The system combines traditional web technologies with Hyperledger Fabric blockchain, ensuring that critical medical data and hospital activities are tamper-proof, auditable, and securely shared across authorized parties only.
+The **Patient Management System** combines modern web technologies with **Hyperledger Fabric blockchain**, **IPFS decentralized storage**, and **AI-powered assistance** to deliver a tamper-proof, transparent, and scalable healthcare management platform.
 
-This platform also integrates IPFS for decentralized document storage and AI-powered assistance to support healthcare decision-making and patient interaction.
+Medical records, appointments, and hospital workflows are recorded on an immutable ledger — ensuring data integrity, auditability, and trust across multiple healthcare organizations.
 
-## 🔗 Blockchain Integration (Core Feature)
+---
 
-At the heart of the system is Hyperledger Fabric, used to:
+## Key Features
 
-- Record patient admissions, treatments, and appointments
-- Maintain a secure and immutable audit trail of hospital activities
-- Enable role-based access control for doctors, nurses, and admins
-- Ensure data integrity across distributed hospital nodes
-- Support trust-based collaboration between healthcare providers
+| Feature | Description |
+|---|---|
+| **User Management** | Patient, doctor & nurse accounts with role-based auth |
+| **Patient Records** | Secure medical history with blockchain-backed verification |
+| **Appointment System** | Scheduling with immutable logs on Hyperledger Fabric |
+| **Document Storage** | Decentralized file storage via IPFS (Pinata) |
+| **Blockchain Layer** | Smart contracts, audit trails, and wallet-based identities |
+| **AI Assistant** | Medical query support powered by OpenAI / Gemini |
 
-Unlike traditional databases, blockchain helps ensure that critical medical records written to the ledger are tamper-evident and auditable, providing stronger transparency and trust in healthcare operations.
+---
 
-## 🧩 Key Features
+## Architecture
 
-### 👤 User Management
 
-- Patient, doctor, and nurse account management
-- Role-based authentication and authorization
+- **Frontend** — React + TypeScript for a responsive hospital UI
+- **Backend** — Node.js + Express handling auth, APIs, and integrations
+- **MongoDB** — Application-level data (users, profiles, metadata)
+- **Hyperledger Fabric** — Immutable ledger for critical medical transactions
+- **IPFS via Pinata** — Decentralized medical document storage
+- **AI APIs** — OpenAI / Gemini for intelligent healthcare assistance
 
-### 🩺 Patient Records
+---
 
-- Secure storage of medical history
-- Blockchain-backed record verification
+## Tech Stack
 
-### 📅 Appointment System
+![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=flat&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=flat&logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat&logo=mongodb&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)
 
-- Scheduling and tracking appointments
-- Immutable appointment logs stored on Fabric
+---
 
-### 📄 Medical Document Storage
+## Project Structure
 
-- IPFS integration via Pinata
-- Decentralized file storage with blockchain references
-
-### ⛓️ Blockchain Layer
-
-- Hyperledger Fabric smart contracts (chaincode)
-- Immutable hospital workflow tracking
-- Admin-enrolled identities using the Fabric wallet system
-
-### 🤖 AI Assistant
-
-- AI-powered healthcare chat system
-- Medical query assistance and support responses
-
-## 🏗️ System Architecture
-
-The system is built using a hybrid architecture:
-
-- Frontend (React + TypeScript): Provides a responsive user interface for hospital staff and patients.
-- Backend (Node.js + Express): Handles API logic, authentication, and integration with blockchain, MongoDB, IPFS, and AI services.
-- Database (MongoDB): Stores application-level data such as users, profiles, and metadata.
-- Blockchain (Hyperledger Fabric): Stores critical medical transactions in an immutable ledger.
-- IPFS (Pinata): Stores medical documents in a decentralized file system.
-
-## 🔐 Why Blockchain Is Used Here
-
-Blockchain is integrated to solve critical healthcare problems:
-
-- Prevent unauthorized modification of medical records
-- Reduce single points of failure in data sharing workflows
-- Ensure auditability of hospital actions
-- Build trust between multiple healthcare providers
-- Support secure multi-organization collaboration such as Org1 and Org2
-
-## ⚙️ Tech Stack
-
-- Frontend: React, Vite, TypeScript
-- Backend: Node.js, Express
-- Database: MongoDB
-- Blockchain: Hyperledger Fabric
-- Storage: IPFS (Pinata)
-- AI: OpenAI / Gemini APIs
-
-## 🚀 Impact
-
-This system modernizes hospital management by introducing:
-
-- Secure decentralized healthcare records
-- Transparent and auditable medical workflows
-- AI-assisted healthcare support
-- Scalable multi-organization architecture
-
-## 📁 Project Structure
-
-```text
+```
 Patient_Management_System/
-|-- Frontend/    # React app
-|-- Backend/     # Express API, MongoDB, Fabric, IPFS, AI services
-|-- Contract/    # Smart contract source used for the hospital workflow
-|-- Models/      # Notebook and related model assets
+├── Frontend/       # React + Vite + TypeScript app
+├── Backend/        # Express API, MongoDB, Fabric, IPFS, AI services
+├── Contract/       # Hyperledger Fabric chaincode (hospital smart contract)
+└── Models/         # Notebook and model assets
 ```
 
-## ✅ Prerequisites
+---
 
-Make sure these are installed before starting:
+## Prerequisites
 
-- Node.js 18+ and npm
-- MongoDB
-- Hyperledger Fabric test network (`fabric-samples/test-network`)
-- Docker and Docker Compose
+Ensure the following are installed before starting:
 
-## ⬇️ Install Hyperledger Fabric Requirements
+- **Node.js** 18+ and npm
+- **MongoDB**
+- **Docker** and Docker Compose
+- **Hyperledger Fabric** test network (`fabric-samples/test-network`)
 
-The commands below are for Linux or WSL, which matches the Fabric workflow used in this project.
+---
+
+## Hyperledger Fabric Setup
+
+> Run these in a **Linux or WSL** environment.
 
 ### 1. Install system packages
 
@@ -132,25 +91,21 @@ sudo usermod -aG docker $USER
 newgrp docker
 ```
 
-### 3. Download Hyperledger Fabric samples, binaries, and Docker images
+### 3. Download Fabric samples, binaries & Docker images
 
 ```bash
 curl -sSL https://bit.ly/2ysbOFE | bash -s
 ```
 
-This command downloads:
+This downloads `fabric-samples`, Fabric binaries, and the required Docker images.
 
-- `fabric-samples`
-- Hyperledger Fabric binaries
-- Docker images required by the Fabric test network
-
-### 4. Move into the Fabric test network
+### 4. Navigate to the test network
 
 ```bash
 cd ~/fabric-samples/test-network
 ```
 
-### 5. Verify the installation
+### 5. Verify installation
 
 ```bash
 docker ps
@@ -158,11 +113,13 @@ docker images
 ls ~/fabric-samples
 ```
 
-If `nodejs` from `apt` is too old for your setup, install a newer Node.js version with `nvm` or NodeSource before running the frontend and backend.
+> If the system `nodejs` is too old, install a newer version using `nvm` or NodeSource.
 
-## 🔧 Backend Environment Variables
+---
 
-Create `Backend/.env` and add the values your local setup needs:
+## Backend Environment Variables
+
+Create a `Backend/.env` file with the following:
 
 ```env
 PORT=3000
@@ -182,80 +139,57 @@ PINATA_API_KEY=your_pinata_api_key
 PINATA_SECRET=your_pinata_secret
 ```
 
-Notes:
+> **Note:** The backend defaults to port `3000`. The frontend calls `http://localhost:3000` directly — keep this port unless you update the frontend config. Use `REFRESH_TOKEN_SECRET`, not `JWT_REFRESH_SECRET`.
 
-- The backend defaults to port `3000`.
-- The frontend currently calls `http://localhost:3000` directly in several files, so keep the backend on port `3000` unless you also update the frontend.
-- The code uses `REFRESH_TOKEN_SECRET`, not `JWT_REFRESH_SECRET`.
+---
 
-## 📦 Install Dependencies
-
-Install dependencies separately for the backend and frontend:
+## Install Dependencies
 
 ```bash
-cd Backend
-npm install
+# Backend
+cd Backend && npm install
+
+# Frontend
+cd Frontend && npm install
 ```
+
+---
+
+## Running Locally
 
 ```bash
-cd Frontend
-npm install
+# Terminal 1 — Start backend
+cd Backend && npm run dev
+
+# Terminal 2 — Start frontend
+cd Frontend && npm run dev
 ```
 
-## ▶️ Start Locally
+| Service  | URL                     |
+|----------|-------------------------|
+| Frontend | http://localhost:5173   |
+| Backend  | http://localhost:3000   |
 
-Start the backend:
+---
 
-```bash
-cd Backend
-npm run dev
-```
-
-Start the frontend in another terminal:
-
-```bash
-cd Frontend
-npm run dev
-```
-
-Typical local URLs:
-
-- Frontend: `http://localhost:5173`
-- Backend: `http://localhost:3000`
-
-## 🧪 Hyperledger Fabric Local Setup
-
-This project expects the Fabric test network to be running with CouchDB and the `hospital` chaincode deployed.
-
-## 🛠️ Create the Chaincode Project
-
-Before deploying the chaincode, create the chaincode folder that Fabric will use.
+## Deploying the Hospital Chaincode
 
 ### 1. Create the chaincode folder
 
 ```bash
 cd ~/fabric-samples
-mkdir -p chaincode-myapp
-cd chaincode-myapp
+mkdir -p chaincode-myapp && cd chaincode-myapp
 ```
 
-### 2. Create `index.js`
+### 2. Add the contract
 
-Create an `index.js` file inside `~/fabric-samples/chaincode-myapp` and paste the hospital contract code into it.
-
-You can use the contract already available in this repository:
-
-- Source file: [contract.js](C:\Users\KevithMannage\Desktop\Hospital management system\Patient_Management_System\Contract\contract.js)
-
-If you want to copy it directly from the terminal:
+Copy the smart contract from the repository:
 
 ```bash
-cp "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Contract/contract.js" index.js
+cp "/path/to/Patient_Management_System/Contract/contract.js" index.js
 ```
 
 ### 3. Create `package.json`
-
-Create a `package.json` file inside the same chaincode folder with this content:
 
 ```json
 {
@@ -282,15 +216,7 @@ Create a `package.json` file inside the same chaincode folder with this content:
 npm install
 ```
 
-Or install the required packages directly:
-
-```bash
-npm install fabric-contract-api fabric-shim
-```
-
-After that, the chaincode folder is ready for deployment from the Fabric test network.
-
-### 1. Start the Fabric network
+### 5. Start the Fabric network
 
 ```bash
 cd ~/fabric-samples/test-network
@@ -298,29 +224,25 @@ cd ~/fabric-samples/test-network
 ./network.sh up createChannel -c mychannel -ca -s couchdb
 ```
 
-### 2. Deploy the hospital chaincode
+### 6. Deploy the chaincode
 
 ```bash
 ./network.sh deployCC -c mychannel -ccn hospital -ccp ../chaincode-myapp -ccl javascript
 ```
 
-If your chaincode folder is different, update the `-ccp` path to match your local environment.
+---
 
-## 🔑 Copy Connection Profile and Re-enroll Admin
+## Configure Connection Profile & Admin Wallet
 
-After bringing up the Fabric network, copy the updated connection profile into the backend and refresh the Org1 admin wallet.
-
-### Copy the new CCP
+After the network is up, copy the connection profile and re-enroll the admin:
 
 ```bash
+# Copy connection profile
 cp ~/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/connection-org1.json \
-   "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Backend/config/connection-org1.json"
-```
+   Backend/config/connection-org1.json
 
-### Re-enroll the admin identity
-
-```bash
-cd "/mnt/c/Users/KevithMannage/Desktop/Hospital management system/Patient_Management_System/Backend"
+# Re-enroll admin
+cd Backend
 rm -rf wallet/org1
 
 KEY=$(ls ~/fabric-samples/test-network/organizations/peerOrganizations/org1.example.com/users/Admin@org1.example.com/msp/keystore/)
@@ -329,17 +251,13 @@ sed -i "s|keystore/.*_sk|keystore/${KEY}|g" enrollAdmin.js
 node enrollAdmin.js
 ```
 
-Important:
+> `Backend/enrollAdmin.js` contains a hardcoded Fabric base path. Update it if your `fabric-samples` directory differs.
 
-- The commands above are written for a WSL/Linux-style environment.
-- In this repository the backend folder name is `Backend`, not `backend`.
-- `Backend/enrollAdmin.js` also contains a hardcoded Fabric base path:
-  `/home/kevith/fabric-samples/test-network/organizations/peerOrganizations`
-  Update it if your `fabric-samples` directory is stored somewhere else.
+---
 
-## ♻️ Update or Upgrade the Chaincode
+## Upgrading the Chaincode
 
-When the chaincode changes, redeploy it with a new version and sequence:
+When chaincode changes, redeploy with an incremented version and sequence:
 
 ```bash
 cd ~/fabric-samples/test-network
@@ -353,27 +271,57 @@ cd ~/fabric-samples/test-network
   -ccs 2
 ```
 
-Increase the values when needed:
+---
 
-- `-ccv`: chaincode version
-- `-ccs`: sequence number
+## Local Startup Order
 
-## 🚦 Local Run Order
+Follow this sequence for a clean start:
 
-For a clean local start, use this order:
-
+```
 1. Start MongoDB
 2. Start Hyperledger Fabric test network
-3. Deploy the `hospital` chaincode
-4. Copy `connection-org1.json` into `Backend/config`
+3. Deploy the hospital chaincode
+4. Copy connection-org1.json -> Backend/config/
 5. Re-enroll the Fabric admin wallet
-6. Start the backend with `npm run dev`
-7. Start the frontend with `npm run dev`
+6. Start Backend  ->  npm run dev
+7. Start Frontend ->  npm run dev
+```
 
-## 🩹 Troubleshooting
+---
 
-- If Fabric calls fail with missing identity errors, delete the wallet folder and run `node enrollAdmin.js` again.
-- If the backend cannot connect to MongoDB, verify `MONGODB_URI` in `Backend/.env`.
-- If chat features fail, check `OPENAI_API_KEY` or `GOOGLE_API_KEY`.
-- If document upload fails, verify `PINATA_API_KEY` and `PINATA_SECRET`.
-- If the frontend cannot reach the backend, confirm the backend is running on `http://localhost:3000`.
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| Fabric identity errors | Delete `wallet/` folder and re-run `node enrollAdmin.js` |
+| MongoDB connection failed | Check `MONGODB_URI` in `Backend/.env` |
+| AI chat not working | Verify `OPENAI_API_KEY` or `GOOGLE_API_KEY` |
+| Document upload failing | Verify `PINATA_API_KEY` and `PINATA_SECRET` |
+| Frontend can't reach backend | Confirm backend is running on `http://localhost:3000` |
+
+---
+
+## Why Blockchain?
+
+Blockchain is the foundation of this platform's trust model:
+
+- **Tamper-evident records** — Critical medical data written to the ledger cannot be silently modified
+- **Full auditability** — Every hospital action has an immutable trail
+- **No single point of failure** — Data is distributed across nodes
+- **Multi-org collaboration** — Secure sharing between Org1, Org2, and beyond
+- **Role-based access** — Doctors, nurses, and admins have enforced permissions at the chaincode level
+
+---
+
+## Impact
+
+This platform modernizes hospital management by delivering:
+
+- Secure, decentralized healthcare records
+- Transparent and auditable medical workflows
+- AI-assisted healthcare decision support
+- Scalable multi-organization architecture
+
+---
+
+> Built with Hyperledger Fabric, Node.js, React, MongoDB, and IPFS.
