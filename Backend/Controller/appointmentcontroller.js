@@ -2,6 +2,7 @@ import fs from 'fs';
 import mongoose from 'mongoose';
 import { v4 as uuid } from 'uuid';
 import Appointment from '../Models/Appoinments.js';
+import Doctor from '../Models/Doctor.js';
 import Patient from '../Models/Patient.js';
 import { uploadToIPFS, ipfsGatewayUrl } from '../services/ipfsService.js';
 import { submitTx, evaluateTx, getOrgConfig } from '../services/fabricService.js';
@@ -19,6 +20,23 @@ const trySubmitTx = async (orgConfig, fnName, ...args) => {
     } catch (err) {
         return { ok: false, message: err.message };
     }
+};
+
+const formatDateKey = (dateValue) => {
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+};
+
+const formatTimeKey = (dateValue) => {
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return '';
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    return `${hours}:${minutes}`;
 };
 
 export const createAppointment = async (req, res) => {
@@ -137,6 +155,11 @@ export const getAppointmentById = async (req, res) => {
 export const confirmAppointment = async (req, res) => {
     try {
         const { orgConfig, mspId } = resolveOrg(req);
+        const appointment = await Appointment.findOne({ appointmentId: req.params.id });
+
+        if (!appointment) {
+            return res.status(404).json({ error: 'Appointment not found' });
+        }
 
         await submitTx(orgConfig, 'confirmAppointment', req.params.id);
 
@@ -145,6 +168,16 @@ export const confirmAppointment = async (req, res) => {
             { status: 'CONFIRMED', confirmedBy: mspId },
             { new: true }
         );
+
+        const appointmentDate = formatDateKey(appointment.date);
+        const appointmentTime = formatTimeKey(appointment.date);
+
+        if (mongoose.Types.ObjectId.isValid(appointment.doctorId) && appointmentDate && appointmentTime) {
+            await Doctor.updateOne(
+                { _id: appointment.doctorId, 'availability.date': appointmentDate },
+                { $pull: { 'availability.$.slots': appointmentTime } }
+            );
+        }
 
         return res.json({ success: true, status: 'CONFIRMED', confirmedBy: mspId });
 

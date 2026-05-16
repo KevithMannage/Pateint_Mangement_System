@@ -226,7 +226,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
-import { Send, Bot, User } from "lucide-react";
+import { Send, Bot, User, Paperclip, X } from "lucide-react";
 import DashboardNavbar from "../Patientnavbar";
 
 interface Message {
@@ -255,7 +255,7 @@ const getInitialMessages = (): Message[] => {
   const fallbackMessage: Message[] = [
     {
       id: "1",
-      content: "Hello! I can help with appointments and summarize the records already stored for you. I do not diagnose diseases or give treatment plans.",
+      content: "Hello! I can book appointments, ask if you have files to upload, and summarize the records already stored for you. I do not diagnose diseases or give treatment plans.",
       sender: 'bot',
       timestamp: new Date()
     }
@@ -285,30 +285,45 @@ const Messaging = () => {
   const [messages, setMessages] = useState<Message[]>(getInitialMessages);
   const [menuOpen, setMenuOpen] = useState(false);
   const [newMessage, setNewMessage] = useState("");
+  const [selectedDocument, setSelectedDocument] = useState<File | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim()) return;
+    if (!newMessage.trim() && !selectedDocument) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
-      content: newMessage,
+      content: selectedDocument
+        ? `${newMessage || "Please use this document for my appointment."}\nAttached document: ${selectedDocument.name}`
+        : newMessage,
       sender: 'user',
       timestamp: new Date()
     };
+    const messageText = newMessage || "Please use this document for my appointment.";
+    const documentToSend = selectedDocument;
 
     setMessages(prev => [...prev, userMessage]);
     setNewMessage("");
+    setSelectedDocument(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
     setIsTyping(true);
 
     try {
-      const res = await axios.post(apiUrl('/chat/chat'), {
-        prompt: userMessage.content,
-        patientId,
-        sessionId: chatSessionIdRef.current,
-      }, {
-        headers: { 'Content-Type': 'application/json' }
+      const requestBody = new FormData();
+      requestBody.append('prompt', messageText);
+      requestBody.append('patientId', patientId || '');
+      requestBody.append('sessionId', chatSessionIdRef.current);
+
+      if (documentToSend) {
+        requestBody.append('document', documentToSend);
+      }
+
+      const res = await axios.post(apiUrl('/chat/chat'), requestBody, {
+        headers: { 'x-msp-id': 'Org1MSP' }
       });
       console.log('API response:', res.data);
 
@@ -406,7 +421,7 @@ const Messaging = () => {
                         : 'bg-gray-800/50 text-gray-100 rounded-bl-none backdrop-blur-lg border border-gray-700/50'
                     }`}
                   >
-                    <p className="text-sm leading-relaxed">{message.content}</p>
+                    <p className="whitespace-pre-line text-sm leading-relaxed">{message.content}</p>
                     <p className={`text-xs mt-1 ${
                       message.sender === 'user'
                         ? 'text-white/70'
@@ -445,25 +460,56 @@ const Messaging = () => {
           </ScrollArea>
 
           <div className="border-t border-gray-700/50 p-4 flex-shrink-0 bg-transparent backdrop-blur-lg">
+            {selectedDocument && (
+              <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-cyan-400/30 bg-cyan-950/30 px-3 py-2 text-sm text-cyan-100">
+                <span className="truncate">Attached: {selectedDocument.name}</span>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDocument(null);
+                    if (fileInputRef.current) {
+                      fileInputRef.current.value = "";
+                    }
+                  }}
+                  className="h-7 w-7 shrink-0 rounded-lg bg-transparent p-0 text-cyan-100 hover:bg-cyan-900/60"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
             <div className="flex gap-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={(event) => setSelectedDocument(event.target.files?.[0] || null)}
+              />
+              <Button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isTyping}
+                className="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg transition-colors duration-200"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
               <Input
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Type your health question here..."
+                placeholder="Type your health question or appointment request here..."
                 className="flex-1 px-4 py-2 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-400 focus:border-purple-400 transition-all duration-200 bg-gray-900/50 text-gray-100 placeholder-gray-400"
                 disabled={isTyping}
               />
               <Button
                 onClick={handleSendMessage}
-                disabled={!newMessage.trim() || isTyping}
+                disabled={(!newMessage.trim() && !selectedDocument) || isTyping}
                 className="px-4 py-2 bg-purple-700 hover:bg-purple-800 text-white rounded-lg transition-colors duration-200"
               >
                 <Send className="h-4 w-4" />
               </Button>
             </div>
             <p className="text-xs text-gray-400 mt-2 text-center">
-              This assistant summarizes stored records and appointment data only. It does not diagnose or provide treatment plans.
+              This assistant can book pending appointments with optional document uploads. It does not diagnose or provide treatment plans.
             </p>
           </div>
         </div>
