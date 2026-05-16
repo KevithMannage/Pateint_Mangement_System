@@ -382,42 +382,76 @@ const normalizeAvailabilityForPrompt = (availability = []) => {
     return [];
   }
 
-  return availability.map((entry) => ({
-    date: entry.date,
-    slots: Array.isArray(entry.slots) ? entry.slots : [],
-  }));
+  return availability
+    .map((entry) => ({
+      date: entry.date,
+      slots: Array.isArray(entry.slots) ? entry.slots.filter(Boolean) : [],
+    }))
+    .filter((entry) => entry.date && entry.slots.length > 0);
+};
+
+const normalizeDoctorText = (value, fallback) => {
+  const text = String(value || '').trim();
+  return text && text.toLowerCase() !== 'undefined' ? text : fallback;
+};
+
+const parseDoctorSelectionNumber = (prompt) => {
+  const match = String(prompt || '').trim().match(/^(?:doctor\s*)?(?:#\s*)?(\d{1,2})\b/i);
+  if (!match) {
+    return null;
+  }
+
+  const index = Number(match[1]) - 1;
+  return Number.isInteger(index) && index >= 0 ? index : null;
 };
 
 const getAppointmentDoctors = async () => {
   const doctors = await Doctor.find({})
     .select('fullname specialization hospital availability')
+    .sort({ fullname: 1 })
     .limit(50)
     .lean();
 
   return doctors.map((doctor) => ({
     id: String(doctor._id),
-    name: doctor.fullname || 'Doctor',
-    specialization: doctor.specialization || 'General',
-    hospital: doctor.hospital || DEFAULT_CHAT_HOSPITAL_ID,
+    name: normalizeDoctorText(doctor.fullname, 'Doctor'),
+    specialization: normalizeDoctorText(doctor.specialization, 'General'),
+    hospital: normalizeDoctorText(doctor.hospital, DEFAULT_CHAT_HOSPITAL_ID),
     availability: normalizeAvailabilityForPrompt(doctor.availability),
   }));
 };
 
-const formatDoctorOptions = (doctors, limit = 6) => {
+const formatDoctorList = (doctors, limit = doctors.length) => {
   if (!doctors.length) {
     return 'No doctors are currently available in the system.';
   }
 
   return doctors
     .slice(0, limit)
-    .map((doctor) => {
-      const availableDates = doctor.availability
-        .slice(0, 3)
-        .map((entry) => `${entry.date}: ${entry.slots.slice(0, 4).join(', ')}`)
-        .filter(Boolean)
-        .join('; ');
-      return `${doctor.name} (${doctor.specialization})${availableDates ? ` - ${availableDates}` : ''}`;
-    })
+    .map((doctor, index) => `${index + 1}. ${doctor.name} (${doctor.specialization})`)
+    .join('\n');
+};
+
+const formatDoctorAvailability = (doctor) => {
+  if (!doctor.availability.length) {
+    return `${doctor.name} (${doctor.specialization})\nNo available slots listed.`;
+  }
+
+  const availableDates = doctor.availability
+    .map((entry) => `${entry.date}\n${entry.slots.map((slot) => `- ${slot}`).join('\n')}`)
+    .join('\n\n');
+
+  return `${doctor.name} (${doctor.specialization})\n${availableDates}`;
+};
+
+const formatDoctorOptions = (doctors, limit = doctors.length) => {
+  if (!doctors.length) {
+    return 'No doctors are currently available in the system.';
+  }
+
+  return doctors
+    .slice(0, limit)
+    .map((doctor) => formatDoctorAvailability(doctor))
     .join('\n');
 };
 
@@ -657,12 +691,23 @@ const assistantAskedForDocument = (history) => {
     );
 };
 
+const assistantAskedForDoctorSelection = (history) => {
+  return history
+    .slice(-4)
+    .some((entry) =>
+      entry.role === 'assistant'
+      && /\b(choose|select)\b/i.test(entry.content)
+      && /\bdoctor\b/i.test(entry.content)
+    );
+};
+
 const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHistory, documentFile, mspId }) => {
   const appointmentWords = /\b(appointment|appointement|book|schedule|reserve|visit|doctor)\b/i;
   const previousAssistantAskedForAppointment = conversationHistory
     .slice(-4)
     .some((entry) => entry.role === 'assistant' && appointmentWords.test(entry.content));
   const previousAssistantAskedForDocument = assistantAskedForDocument(conversationHistory);
+  const previousAssistantAskedForDoctor = assistantAskedForDoctorSelection(conversationHistory);
 
   if (!appointmentWords.test(prompt) && !previousAssistantAskedForAppointment && !documentFile) {
     return null;
@@ -691,7 +736,11 @@ const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHis
     };
   }
 
-  const matchedDoctor = findDoctorForAppointment({ doctors, extracted });
+  const selectedDoctorIndex = previousAssistantAskedForDoctor ? parseDoctorSelectionNumber(prompt) : null;
+  let matchedDoctor = findDoctorForAppointment({ doctors, extracted });
+  if (!matchedDoctor && selectedDoctorIndex !== null && doctors[selectedDoctorIndex]) {
+    matchedDoctor = doctors[selectedDoctorIndex];
+  }
   const date = String(extracted?.date || '').trim();
   const time = String(extracted?.time || '').trim();
   const readyToBook = Boolean(extracted?.readyToBook)
@@ -699,12 +748,11 @@ const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHis
     || (previousAssistantAskedForDocument && Boolean(documentFile));
 
   if (!matchedDoctor) {
-    const matchingDoctors = getDoctorsMatchingRequest({ doctors, extracted });
     removeTempUpload(documentFile);
     return {
       reply: documentFile
-        ? `I received your document, but I still need the doctor, date, and time before I can book the appointment. Please send those details and attach the document again.\n${formatDoctorOptions(matchingDoctors.length ? matchingDoctors : doctors)}`
-        : `I can help book that. Please choose a doctor and include the date and time.\n${formatDoctorOptions(matchingDoctors.length ? matchingDoctors : doctors)}`,
+        ? `I received your document, but I still need you to choose a doctor before I can book the appointment. Please choose a doctor from this list, then attach the document again when I ask for files.\n${formatDoctorList(doctors)}`
+        : `I can help book that. We have ${doctors.length} doctor${doctors.length === 1 ? '' : 's'} available. Please choose a doctor by name or number, then I will show that doctor's available times.\n${formatDoctorList(doctors)}`,
       model: 'appointment-action',
     };
   }
@@ -713,8 +761,8 @@ const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHis
     removeTempUpload(documentFile);
     return {
       reply: documentFile
-        ? `I received your document, but I still need the appointment date and time. Please send the date and time and attach the document again. Available options:\n${formatDoctorOptions([matchedDoctor], 1)}`
-        : `I can book with ${matchedDoctor.name}. Please tell me the appointment date and time. Available options:\n${formatDoctorOptions([matchedDoctor], 1)}`,
+        ? `I received your document, but I still need the appointment date and time. Please send the date and time from this doctor's availability, then attach the document again when I ask for files.\n${formatDoctorAvailability(matchedDoctor)}`
+        : `You selected ${matchedDoctor.name} (${matchedDoctor.specialization}). Please choose a date and time from this doctor's availability.\n${formatDoctorAvailability(matchedDoctor)}`,
       model: 'appointment-action',
     };
   }
@@ -770,7 +818,7 @@ const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHis
 
   return {
     reply: appointment.docCID
-      ? `Done. I booked a pending appointment with ${matchedDoctor.name} on ${date} at ${time} and uploaded your document. Appointment ID: ${appointment.appointmentId}.}.`
+      ? `Done. I booked a pending appointment with ${matchedDoctor.name} on ${date} at ${time} and uploaded your document. Appointment ID: ${appointment.appointmentId}. Document URL: ${ipfsGatewayUrl(appointment.docCID)}.`
       : `Done. I booked a pending appointment with ${matchedDoctor.name} on ${date} at ${time}. Appointment ID: ${appointment.appointmentId}.`,
     model: 'appointment-action',
   };

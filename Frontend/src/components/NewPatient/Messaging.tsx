@@ -421,7 +421,7 @@ const Messaging = () => {
                         : 'bg-gray-800/50 text-gray-100 rounded-bl-none backdrop-blur-lg border border-gray-700/50'
                     }`}
                   >
-                    <p className="text-sm leading-relaxed">{message.content}</p>
+                    <p className="whitespace-pre-line text-sm leading-relaxed">{message.content}</p>
                     <p className={`text-xs mt-1 ${
                       message.sender === 'user'
                         ? 'text-white/70'
