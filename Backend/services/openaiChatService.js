@@ -1,9 +1,14 @@
 import axios from 'axios';
+import fs from 'fs';
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { v4 as uuid } from 'uuid';
 import Patient from '../Models/Patient.js';
+import Doctor from '../Models/Doctor.js';
 import MedicalHistory from '../Models/MedicalHistory.js';
 import Parameters from '../Models/parameterss.js';
 import Appointment from '../Models/Appoinments.js';
+import { uploadToIPFS, ipfsGatewayUrl } from './ipfsService.js';
+import { getOrgConfig, submitTx } from './fabricService.js';
 
 const OPENAI_API_URL = 'https://api.openai.com/v1/responses';
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || 'gpt-4.1-mini';
@@ -11,6 +16,7 @@ const DEFAULT_PROVIDER = (process.env.AI_PROVIDER || '').toLowerCase();
 const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const CHAT_MEMORY_LIMIT = 12;
 const CHAT_MEMORY_TTL_MS = 30 * 60 * 1000;
+const DEFAULT_CHAT_HOSPITAL_ID = 'HOSPITAL-001';
 const chatSessionCache = new Map();
 
 const buildPatientContext = async (patientId) => {
@@ -343,9 +349,453 @@ const generateWithOpenAI = async ({ input }) => {
   };
 };
 
-export const generateHealthcareChatReply = async ({ prompt, patientId, sessionId }) => {
+const safeJsonParse = (text) => {
+  if (!text || typeof text !== 'string') {
+    return null;
+  }
+
+  const cleaned = text
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(jsonMatch[0]);
+    } catch {
+      return null;
+    }
+  }
+};
+
+const normalizeAvailabilityForPrompt = (availability = []) => {
+  if (!Array.isArray(availability)) {
+    return [];
+  }
+
+  return availability.map((entry) => ({
+    date: entry.date,
+    slots: Array.isArray(entry.slots) ? entry.slots : [],
+  }));
+};
+
+const getAppointmentDoctors = async () => {
+  const doctors = await Doctor.find({})
+    .select('fullname specialization hospital availability')
+    .limit(50)
+    .lean();
+
+  return doctors.map((doctor) => ({
+    id: String(doctor._id),
+    name: doctor.fullname || 'Doctor',
+    specialization: doctor.specialization || 'General',
+    hospital: doctor.hospital || DEFAULT_CHAT_HOSPITAL_ID,
+    availability: normalizeAvailabilityForPrompt(doctor.availability),
+  }));
+};
+
+const formatDoctorOptions = (doctors, limit = 6) => {
+  if (!doctors.length) {
+    return 'No doctors are currently available in the system.';
+  }
+
+  return doctors
+    .slice(0, limit)
+    .map((doctor) => {
+      const availableDates = doctor.availability
+        .slice(0, 3)
+        .map((entry) => `${entry.date}: ${entry.slots.slice(0, 4).join(', ')}`)
+        .filter(Boolean)
+        .join('; ');
+      return `${doctor.name} (${doctor.specialization})${availableDates ? ` - ${availableDates}` : ''}`;
+    })
+    .join('\n');
+};
+
+const buildAppointmentExtractionPrompt = ({ prompt, conversationHistory, doctors }) => `
+You extract appointment booking actions for a hospital chat assistant.
+
+Current date: ${new Date().toISOString().slice(0, 10)}
+Available doctors:
+${JSON.stringify(doctors, null, 2)}
+
+Previous conversation:
+${buildConversationHistoryText(conversationHistory)}
+
+Latest user message:
+${prompt}
+
+Return only valid JSON with this exact shape:
+{
+  "wantsAppointment": true,
+  "readyToBook": false,
+  "doctorName": "",
+  "doctorId": "",
+  "specialization": "",
+  "date": "",
+  "time": "",
+  "description": ""
+}
+
+Rules:
+- Set wantsAppointment true only for appointment booking, scheduling, reservation, or doctor visit requests.
+- Set readyToBook true only when the user directly asks to book/schedule now, or confirms a booking after the assistant asked for details.
+- Use YYYY-MM-DD for date and HH:mm 24-hour time. Convert relative dates from the current date.
+- Prefer doctorId when the user selected a doctor from the available doctors list.
+- If a field is missing, return an empty string.
+- Do not invent doctor names, doctor IDs, dates, or times.
+`.trim();
+
+const extractAppointmentRequest = async ({ prompt, conversationHistory, doctors }) => {
+  const extractionPrompt = buildAppointmentExtractionPrompt({ prompt, conversationHistory, doctors });
+
+  try {
+    const result = shouldUseGemini()
+      ? await generatePlainGemini(extractionPrompt)
+      : await generateWithOpenAI({
+          input: [
+            {
+              role: 'system',
+              content: [{ type: 'input_text', text: 'Return only valid JSON. No markdown.' }],
+            },
+            {
+              role: 'user',
+              content: [{ type: 'input_text', text: extractionPrompt }],
+            },
+          ],
+        });
+
+    const parsed = safeJsonParse(result.reply);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (error) {
+    console.warn('[chat appointment extraction] AI extraction failed:', error.message || error);
+    return null;
+  }
+};
+
+const generatePlainGemini = async (text) => {
+  if (!process.env.GOOGLE_API_KEY) {
+    throw {
+      status: 500,
+      message: 'GOOGLE_API_KEY is not configured on the backend',
+      details: 'Set GOOGLE_API_KEY in Backend/.env to use Gemini.',
+      code: '',
+      type: 'configuration_error',
+    };
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
+    const model = genAI.getGenerativeModel({ model: DEFAULT_GEMINI_MODEL });
+    const result = await model.generateContent(text);
+    const reply = result?.response?.text?.()?.trim();
+
+    if (!reply) {
+      throw new Error('Gemini response did not include any text output');
+    }
+
+    return {
+      reply,
+      model: DEFAULT_GEMINI_MODEL,
+    };
+  } catch (error) {
+    throw normalizeGeminiError(error);
+  }
+};
+
+const findDoctorForAppointment = ({ doctors, extracted }) => {
+  const doctorId = String(extracted?.doctorId || '').trim();
+  const doctorName = String(extracted?.doctorName || '').trim().toLowerCase();
+  const specialization = String(extracted?.specialization || '').trim().toLowerCase();
+
+  if (doctorId) {
+    const byId = doctors.find((doctor) => doctor.id === doctorId);
+    if (byId) return byId;
+  }
+
+  if (doctorName) {
+    const byName = doctors.find((doctor) => doctor.name.toLowerCase() === doctorName)
+      || doctors.find((doctor) => doctor.name.toLowerCase().includes(doctorName));
+    if (byName) return byName;
+  }
+
+  if (specialization) {
+    const matches = doctors.filter((doctor) =>
+      String(doctor.specialization || '').toLowerCase().includes(specialization)
+    );
+    if (matches.length === 1) {
+      return matches[0];
+    }
+  }
+
+  return null;
+};
+
+const getDoctorsMatchingRequest = ({ doctors, extracted }) => {
+  const specialization = String(extracted?.specialization || '').trim().toLowerCase();
+  const doctorName = String(extracted?.doctorName || '').trim().toLowerCase();
+
+  if (doctorName) {
+    return doctors.filter((doctor) => doctor.name.toLowerCase().includes(doctorName));
+  }
+
+  if (specialization) {
+    return doctors.filter((doctor) =>
+      String(doctor.specialization || '').toLowerCase().includes(specialization)
+    );
+  }
+
+  return doctors;
+};
+
+const isSlotAvailable = (doctor, date, time) => {
+  if (!Array.isArray(doctor.availability) || doctor.availability.length === 0) {
+    return true;
+  }
+
+  const dayAvailability = doctor.availability.find((entry) => entry.date === date);
+  if (!dayAvailability || !Array.isArray(dayAvailability.slots) || dayAvailability.slots.length === 0) {
+    return false;
+  }
+
+  return dayAvailability.slots.includes(time);
+};
+
+const createChatAppointment = async ({ patientId, doctor, date, time, description, documentFile, mspId }) => {
+  const appointmentDate = new Date(`${date}T${time}:00`);
+
+  if (Number.isNaN(appointmentDate.getTime())) {
+    return null;
+  }
+
+  const appointmentId = `APT-${uuid()}`;
+  const hospitalId = doctor.hospital && doctor.hospital !== 'undefined'
+    ? doctor.hospital
+    : DEFAULT_CHAT_HOSPITAL_ID;
+  let cid = '';
+  let tempPath = documentFile?.path;
+
+  try {
+    console.log('[chatCreateAppointment] mspId:', mspId || 'Org1MSP');
+    console.log('[chatCreateAppointment] appointmentId:', appointmentId);
+    console.log('[chatCreateAppointment] patientId:', patientId);
+    console.log('[chatCreateAppointment] doctorId:', doctor.id);
+    console.log('[chatCreateAppointment] hospitalId:', hospitalId);
+    console.log('[chatCreateAppointment] date:', appointmentDate.toISOString());
+
+    if (documentFile) {
+      console.log('[chatCreateAppointment] file exists:', fs.existsSync(tempPath), tempPath);
+      console.log('[chatCreateAppointment] starting IPFS upload...');
+      cid = await uploadToIPFS(tempPath, documentFile.originalname, { patientId, hospitalId });
+      console.log(`[chatCreateAppointment] Uploaded to IPFS with CID: ${cid}`);
+      if (tempPath && fs.existsSync(tempPath)) {
+        fs.unlinkSync(tempPath);
+      }
+      tempPath = null;
+
+      const orgConfig = getOrgConfig(mspId || 'Org1MSP');
+      console.log('[chatCreateAppointment] about to call submitTx...');
+      await submitTx(orgConfig, 'createAppointment', appointmentId, patientId, doctor.id, hospitalId, appointmentDate.toISOString(), cid);
+      console.log('[chatCreateAppointment] submitTx done');
+    } else {
+      console.log('[chatCreateAppointment] no document attached; skipping IPFS upload and Fabric submitTx');
+    }
+
+    const appointment = await Appointment.create({
+      appointmentId,
+      patientId,
+      doctorId: doctor.id,
+      hospitalId,
+      date: appointmentDate,
+      description: description || 'Created by AI health assistant chat',
+      status: 'PENDING',
+      docCID: cid || undefined,
+      docHistory: cid ? [{ cid, uploadedBy: mspId || 'Org1MSP', uploadedAt: new Date() }] : [],
+      createdBy: documentFile ? (mspId || 'Org1MSP') : 'AI_CHAT',
+    });
+    console.log('[chatCreateAppointment] MongoDB saved');
+
+    return appointment;
+  } catch (error) {
+    if (tempPath && fs.existsSync(tempPath)) {
+      fs.unlinkSync(tempPath);
+    }
+    console.error('[chatCreateAppointment] FULL ERROR STACK:', error.stack || error.message);
+    throw error;
+  }
+};
+
+const removeTempUpload = (documentFile) => {
+  if (documentFile?.path && fs.existsSync(documentFile.path)) {
+    fs.unlinkSync(documentFile.path);
+  }
+};
+
+const userDeclinedDocumentUpload = (prompt) => {
+  return /\b(no|nope|nah|without|skip|none|not now|no file|no files|no document|no documents|no attachment|no attachments)\b/i.test(prompt);
+};
+
+const userWantsToUploadDocument = (prompt) => {
+  return /\b(yes|yeah|yep|upload|attach|file|document|report|pdf|image)\b/i.test(prompt);
+};
+
+const assistantAskedForDocument = (history) => {
+  return history
+    .slice(-4)
+    .some((entry) =>
+      entry.role === 'assistant'
+      && /\b(file|files|document|documents|attachment|attachments|upload)\b/i.test(entry.content)
+    );
+};
+
+const maybeHandleAppointmentAction = async ({ prompt, patientId, conversationHistory, documentFile, mspId }) => {
+  const appointmentWords = /\b(appointment|appointement|book|schedule|reserve|visit|doctor)\b/i;
+  const previousAssistantAskedForAppointment = conversationHistory
+    .slice(-4)
+    .some((entry) => entry.role === 'assistant' && appointmentWords.test(entry.content));
+  const previousAssistantAskedForDocument = assistantAskedForDocument(conversationHistory);
+
+  if (!appointmentWords.test(prompt) && !previousAssistantAskedForAppointment && !documentFile) {
+    return null;
+  }
+
+  if (!patientId) {
+    removeTempUpload(documentFile);
+    return {
+      reply: 'Please sign in as a patient before I book an appointment for you.',
+      model: 'appointment-action',
+    };
+  }
+
+  const doctors = await getAppointmentDoctors();
+  const extracted = await extractAppointmentRequest({ prompt, conversationHistory, doctors });
+
+  if (!extracted?.wantsAppointment && !previousAssistantAskedForAppointment && !documentFile) {
+    return null;
+  }
+
+  if (!doctors.length) {
+    removeTempUpload(documentFile);
+    return {
+      reply: 'I cannot book an appointment yet because no doctors are available in the system.',
+      model: 'appointment-action',
+    };
+  }
+
+  const matchedDoctor = findDoctorForAppointment({ doctors, extracted });
+  const date = String(extracted?.date || '').trim();
+  const time = String(extracted?.time || '').trim();
+  const readyToBook = Boolean(extracted?.readyToBook)
+    || (previousAssistantAskedForDocument && userDeclinedDocumentUpload(prompt))
+    || (previousAssistantAskedForDocument && Boolean(documentFile));
+
+  if (!matchedDoctor) {
+    const matchingDoctors = getDoctorsMatchingRequest({ doctors, extracted });
+    removeTempUpload(documentFile);
+    return {
+      reply: documentFile
+        ? `I received your document, but I still need the doctor, date, and time before I can book the appointment. Please send those details and attach the document again.\n${formatDoctorOptions(matchingDoctors.length ? matchingDoctors : doctors)}`
+        : `I can help book that. Please choose a doctor and include the date and time.\n${formatDoctorOptions(matchingDoctors.length ? matchingDoctors : doctors)}`,
+      model: 'appointment-action',
+    };
+  }
+
+  if (!date || !time) {
+    removeTempUpload(documentFile);
+    return {
+      reply: documentFile
+        ? `I received your document, but I still need the appointment date and time. Please send the date and time and attach the document again. Available options:\n${formatDoctorOptions([matchedDoctor], 1)}`
+        : `I can book with ${matchedDoctor.name}. Please tell me the appointment date and time. Available options:\n${formatDoctorOptions([matchedDoctor], 1)}`,
+      model: 'appointment-action',
+    };
+  }
+
+  if (!readyToBook) {
+    removeTempUpload(documentFile);
+    return {
+      reply: documentFile
+        ? `I have the details for ${matchedDoctor.name} on ${date} at ${time}. Please confirm and attach the document again when you want me to book this appointment.`
+        : `I have the details for ${matchedDoctor.name} on ${date} at ${time}. Please confirm if you want me to book this appointment.`,
+      model: 'appointment-action',
+    };
+  }
+
+  if (!isSlotAvailable(matchedDoctor, date, time)) {
+    removeTempUpload(documentFile);
+    return {
+      reply: `${matchedDoctor.name} is not available on ${date} at ${time}. Available options:\n${formatDoctorOptions([matchedDoctor], 1)}`,
+      model: 'appointment-action',
+    };
+  }
+
+  if (!documentFile && !userDeclinedDocumentUpload(prompt)) {
+    if (previousAssistantAskedForDocument && userWantsToUploadDocument(prompt)) {
+      return {
+        reply: 'Please attach the file using the paperclip button, then send it here. If you prefer to book without a file, reply "no attachment".',
+        model: 'appointment-action',
+      };
+    }
+
+    return {
+      reply: `Before I book it, do you have any files or reports to upload for this appointment? You can attach a file now, or reply "no attachment" to book without one.`,
+      model: 'appointment-action',
+    };
+  }
+
+  const appointment = await createChatAppointment({
+    patientId,
+    doctor: matchedDoctor,
+    date,
+    time,
+    description: String(extracted?.description || '').trim(),
+    documentFile,
+    mspId,
+  });
+
+  if (!appointment) {
+    return {
+      reply: 'I could not understand that appointment date and time. Please send it like 2026-05-20 at 14:30.',
+      model: 'appointment-action',
+    };
+  }
+
+  return {
+    reply: appointment.docCID
+      ? `Done. I booked a pending appointment with ${matchedDoctor.name} on ${date} at ${time} and uploaded your document. Appointment ID: ${appointment.appointmentId}.}.`
+      : `Done. I booked a pending appointment with ${matchedDoctor.name} on ${date} at ${time}. Appointment ID: ${appointment.appointmentId}.`,
+    model: 'appointment-action',
+  };
+};
+
+export const generateHealthcareChatReply = async ({ prompt, patientId, sessionId, documentFile, mspId }) => {
   const patientContext = await buildPatientContext(patientId);
   const conversationHistory = getConversationHistory({ patientId, sessionId });
+  const appointmentAction = await maybeHandleAppointmentAction({ prompt, patientId, conversationHistory, documentFile, mspId });
+
+  if (appointmentAction) {
+    saveConversationTurn({
+      patientId,
+      sessionId,
+      prompt,
+      reply: appointmentAction.reply,
+    });
+
+    return {
+      reply: appointmentAction.reply,
+      patientContext,
+      model: appointmentAction.model,
+    };
+  }
+
   const input = [
     {
       role: 'system',

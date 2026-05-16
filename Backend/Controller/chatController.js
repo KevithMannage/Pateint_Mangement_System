@@ -12,6 +12,8 @@ const chatWithOpenAI = async (req, res) => {
       prompt: prompt.trim(),
       patientId,
       sessionId,
+      documentFile: req.file,
+      mspId: req.headers['x-msp-id'] || 'Org1MSP',
     });
 
     res.json({
