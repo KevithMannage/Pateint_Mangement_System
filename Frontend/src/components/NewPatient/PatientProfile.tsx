@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -30,6 +30,18 @@ interface PatientUser {
   address?: string;
   sex?: string;
   profileImage?: string;
+}
+
+interface AccessRequestRecord {
+  requestId: string;
+  patientId: string;
+  doctorId: string;
+  recordIds?: string[];
+  durationHours: number;
+  reason?: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt?: string;
+  reviewedAt?: string;
 }
 
 interface EditDetailsModalProps {
@@ -283,6 +295,14 @@ const getProfileImageUrl = (profileImage?: string) => {
   return profileImage;
 };
 
+const getAccessRequestLabel = (request: AccessRequestRecord) => {
+  if (!request.recordIds || request.recordIds.includes("all")) {
+    return "All records";
+  }
+
+  return `${request.recordIds.length} selected record${request.recordIds.length === 1 ? "" : "s"}`;
+};
+
 const PatientProfile = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -292,8 +312,47 @@ const PatientProfile = () => {
   const [editOpen, setEditOpen] = useState(false);
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
+  const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
+  const [requestDurations, setRequestDurations] = useState<Record<string, string>>({});
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestActionId, setRequestActionId] = useState<string | null>(null);
+  const [requestsError, setRequestsError] = useState("");
 
-  const fetchPatientInfo = async () => {
+  const fetchAccessRequests = useCallback(async (patientId: string) => {
+    try {
+      setRequestsLoading(true);
+      setRequestsError("");
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch(apiUrl(`/records/access/request?patientId=${encodeURIComponent(patientId)}&status=PENDING`), {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        const requests = Array.isArray(data) ? data : [];
+        setAccessRequests(requests);
+        setRequestDurations(
+          requests.reduce<Record<string, string>>((acc, request) => {
+            acc[request.requestId] = String(request.durationHours ?? 1);
+            return acc;
+          }, {})
+        );
+      } else {
+        setAccessRequests([]);
+        setRequestDurations({});
+        setRequestsError(data.error || data.message || "Failed to load access requests");
+      }
+    } catch (requestError) {
+      console.error("Failed to fetch access requests:", requestError);
+      setAccessRequests([]);
+      setRequestDurations({});
+      setRequestsError("Error loading access requests");
+    } finally {
+      setRequestsLoading(false);
+    }
+  }, []);
+
+  const fetchPatientInfo = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -314,6 +373,9 @@ const PatientProfile = () => {
 
       if (res.ok && data.user) {
         setPatient(data.user);
+        if (data.user._id) {
+          await fetchAccessRequests(String(data.user._id));
+        }
       } else {
         setError(data.message || "Failed to load patient profile");
       }
@@ -323,11 +385,11 @@ const PatientProfile = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [fetchAccessRequests]);
 
   useEffect(() => {
     fetchPatientInfo();
-  }, []);
+  }, [fetchPatientInfo]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -367,6 +429,72 @@ const PatientProfile = () => {
       setEditError("Error updating patient profile");
     } finally {
       setEditLoading(false);
+    }
+  };
+
+  const refreshRequests = async () => {
+    if (!patient?._id) return;
+    await fetchAccessRequests(String(patient._id));
+  };
+
+  const approveRequest = async (requestId: string, durationHours: number) => {
+    try {
+      setRequestActionId(requestId);
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch(apiUrl(`/records/access/request/${encodeURIComponent(requestId)}/approve`), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ durationHours }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "Failed to approve request");
+      }
+
+      toast({
+        title: "Access granted",
+        description: "The doctor can now read the requested records.",
+      });
+      await refreshRequests();
+    } catch (approveError) {
+      console.error("Failed to approve request:", approveError);
+      setRequestsError("Failed to approve request");
+    } finally {
+      setRequestActionId(null);
+    }
+  };
+
+  const rejectRequest = async (requestId: string) => {
+    try {
+      setRequestActionId(requestId);
+      const token = localStorage.getItem("accessToken");
+      const res = await fetch(apiUrl(`/records/access/request/${encodeURIComponent(requestId)}/reject`), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "Failed to reject request");
+      }
+
+      toast({
+        title: "Access rejected",
+        description: "The request was removed from the pending list.",
+      });
+      await refreshRequests();
+    } catch (rejectError) {
+      console.error("Failed to reject request:", rejectError);
+      setRequestsError("Failed to reject request");
+    } finally {
+      setRequestActionId(null);
     }
   };
 
@@ -418,7 +546,8 @@ const PatientProfile = () => {
               {error}
             </div>
           ) : patient ? (
-            <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+            <div className="space-y-8">
+              <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
               <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
                   <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-3xl bg-gradient-to-br from-cyan-500 via-blue-500 to-indigo-600 shadow-xl">
@@ -499,6 +628,104 @@ const PatientProfile = () => {
                   Keep these details up to date so doctors can identify you correctly and contact you when needed.
                 </div>
               </div>
+              </div>
+
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-2xl font-semibold text-white">Doctor Access Requests</h3>
+                  <p className="mt-1 text-sm text-gray-400">Approve a request to let a doctor read the reports stored for your care.</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={refreshRequests}
+                  className="border-white/15 bg-transparent text-white hover:bg-white/10"
+                  disabled={!patient?._id || requestsLoading}
+                >
+                  Refresh
+                </Button>
+              </div>
+
+              {requestsError ? (
+                <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                  {requestsError}
+                </div>
+              ) : null}
+
+              {requestsLoading ? (
+                <div className="rounded-2xl border border-white/10 bg-black/20 p-6 text-sm text-gray-300">
+                  Loading requests...
+                </div>
+              ) : accessRequests.length > 0 ? (
+                <div className="space-y-4">
+                  {accessRequests.map((request) => (
+                    <div key={request.requestId} className="rounded-2xl border border-white/10 bg-black/20 p-5">
+                      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <h4 className="text-lg font-semibold text-white">Read request</h4>
+                            <Badge className="border-0 bg-yellow-500/20 text-yellow-200 hover:bg-yellow-500/20">
+                              {request.status}
+                            </Badge>
+                          </div>
+                          <p className="mt-2 text-sm text-gray-300">Doctor ID: {request.doctorId}</p>
+                          <p className="mt-1 text-sm text-gray-300">Scope: {getAccessRequestLabel(request)}</p>
+                          <div className="mt-3 flex items-center gap-3">
+                            <Label htmlFor={`duration-${request.requestId}`} className="text-sm text-gray-300">
+                              Duration (hours)
+                            </Label>
+                            <Input
+                              id={`duration-${request.requestId}`}
+                              type="number"
+                              min="1"
+                              value={requestDurations[request.requestId] ?? String(request.durationHours)}
+                              onChange={(event) =>
+                                setRequestDurations((previous) => ({
+                                  ...previous,
+                                  [request.requestId]: event.target.value,
+                                }))
+                              }
+                              className="w-28 border-white/10 bg-white/5 text-white"
+                            />
+                          </div>
+                          <p className="mt-1 text-xs text-gray-400">
+                            Default requested duration: {request.durationHours} hour{request.durationHours === 1 ? "" : "s"}
+                          </p>
+                          <p className="mt-1 text-xs text-gray-500">
+                            Requested: {request.createdAt ? new Date(request.createdAt).toLocaleString() : "N/A"}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            onClick={() => approveRequest(request.requestId, Number(requestDurations[request.requestId] || request.durationHours || 1))}
+                            disabled={requestActionId === request.requestId}
+                            className="bg-emerald-600 text-white hover:bg-emerald-700"
+                          >
+                            {requestActionId === request.requestId ? "Granting..." : "Grant Access"}
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={() => rejectRequest(request.requestId)}
+                            disabled={requestActionId === request.requestId}
+                            variant="outline"
+                            className="border-white/15 bg-transparent text-white hover:bg-white/10"
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-white/10 bg-black/20 p-6 text-sm text-gray-400">
+                  No pending access requests.
+                </div>
+              )}
+            </div>
             </div>
           ) : null}
         </CardContent>

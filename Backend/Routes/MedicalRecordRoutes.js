@@ -13,6 +13,10 @@ import {
   revokeDoctorAccess,
   getAccessGrant,
   checkDoctorAccess,
+  requestDoctorAccess,
+  getPatientAccessRequests,
+  approveAccessRequest,
+  rejectAccessRequest,
   viewMedicalRecord,
   markEmergency,
   getEmergencyRecords,
@@ -50,6 +54,10 @@ router.post('/access/grant', grantDoctorAccess);
 router.post('/access/revoke', revokeDoctorAccess);
 router.get('/access/grant', getAccessGrant); // ?patientId=&doctorId=
 router.get('/access/check', checkDoctorAccess); // ?patientId=&doctorId=&recordId=
+router.post('/access/request', requestDoctorAccess);
+router.get('/access/request', getPatientAccessRequests); // ?patientId=&status=PENDING
+router.post('/access/request/:requestId/approve', approveAccessRequest);
+router.post('/access/request/:requestId/reject', rejectAccessRequest);
 router.post('/access/view', viewMedicalRecord);
 
 // Emergency

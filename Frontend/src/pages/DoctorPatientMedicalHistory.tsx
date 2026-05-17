@@ -49,6 +49,19 @@ type MedicalHistoryRecord = {
   appointmentId?: string;
 };
 
+type UploadedMedicalRecord = {
+  _id?: string;
+  recordId: string;
+  recordType?: string;
+  description?: string;
+  hospitalId?: string;
+  uploadedById?: string;
+  uploadedByRole?: string;
+  docCID?: string;
+  isEmergency?: boolean;
+  createdAt?: string;
+};
+
 type PatientParameters = {
   weight?: string;
   height?: string;
@@ -64,6 +77,14 @@ type DoctorPatientInfoResponse = {
   records: MedicalHistoryRecord[];
 };
 
+type AccessCheckResponse = {
+  hasAccess?: boolean;
+  reason?: string;
+  expiresAt?: string;
+  grantedAt?: string;
+  recordIds?: string[];
+};
+
 const useQuery = () => new URLSearchParams(useLocation().search);
 
 const isCanceledRequest = (err: unknown) => {
@@ -75,6 +96,32 @@ const parseRiskLevel = (value: string): RiskLevel => {
   const v = value.toUpperCase().trim();
   if (v === 'LOW' || v === 'MEDIUM' || v === 'HIGH' || v === 'CRITICAL') return v;
   return 'LOW';
+};
+
+const getUserIdFromToken = () => {
+  try {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return '';
+    const parts = token.split('.');
+    if (parts.length < 2) return '';
+    const payload = JSON.parse(atob(parts[1]));
+    return String(payload?.userId || '');
+  } catch {
+    return '';
+  }
+};
+
+const getRoleFromToken = () => {
+  try {
+    const token = localStorage.getItem('accessToken');
+    if (!token) return '';
+    const parts = token.split('.');
+    if (parts.length < 2) return '';
+    const payload = JSON.parse(atob(parts[1]));
+    return String(payload?.role || '').toLowerCase();
+  } catch {
+    return '';
+  }
 };
 
 const riskConfig: Record<RiskLevel, { label: string; color: string; bg: string; border: string }> = {
@@ -148,6 +195,15 @@ export default function DoctorPatientMedicalHistory() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeMode, setActiveMode] = useState<'view' | 'add-data'>(requestedMode);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState<string | null>(null);
+  const [reportAccessGranted, setReportAccessGranted] = useState(false);
+  const [medicalReports, setMedicalReports] = useState<UploadedMedicalRecord[]>([]);
+  const [allReports, setAllReports] = useState<UploadedMedicalRecord[]>([]);
+  const [requestScope, setRequestScope] = useState<'all' | 'selected'>('all');
+  const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
+  const [requestingAccess, setRequestingAccess] = useState(false);
+  const [requestMessage, setRequestMessage] = useState<string | null>(null);
 
   const [data, setData] = useState<DoctorPatientInfoResponse | null>(null);
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
@@ -196,6 +252,13 @@ export default function DoctorPatientMedicalHistory() {
         }
       );
       setData(response.data);
+      if (response.data.patient?._id) {
+        await fetchReports(String(response.data.patient._id), signal);
+      } else {
+        setMedicalReports([]);
+        setReportAccessGranted(false);
+        setReportsError('Patient id is missing.');
+      }
     } catch (err) {
       if (isCanceledRequest(err)) return;
       setData(null);
@@ -203,6 +266,129 @@ export default function DoctorPatientMedicalHistory() {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchReports = async (patientMongoId: string, signal?: AbortSignal) => {
+    const doctorId = getUserIdFromToken();
+    const role = getRoleFromToken();
+
+    if (role !== 'doctor' || !doctorId) {
+      setMedicalReports([]);
+      setReportAccessGranted(false);
+      setReportsError('Doctor identity is missing.');
+      return;
+    }
+
+    setReportsLoading(true);
+    setReportsError(null);
+
+    try {
+      const token = localStorage.getItem('accessToken');
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+      const response = await axios.get<UploadedMedicalRecord[]>(
+        apiUrl(`/records?patientId=${encodeURIComponent(patientMongoId)}`),
+        {
+          signal,
+          headers,
+        }
+      );
+
+      const allReports = Array.isArray(response.data) ? response.data : [];
+      setAllReports(allReports);
+      if (allReports.length === 0) {
+        setMedicalReports([]);
+        setReportAccessGranted(false);
+        return;
+      }
+
+      const accessChecks = await Promise.all(
+        allReports.map(async (report) => {
+          try {
+            const check = await axios.get<AccessCheckResponse>(
+              apiUrl(
+                `/records/access/check?patientId=${encodeURIComponent(patientMongoId)}&doctorId=${encodeURIComponent(doctorId)}&recordId=${encodeURIComponent(report.recordId)}`
+              ),
+              {
+                signal,
+                headers,
+              }
+            );
+            return { report, hasAccess: Boolean(check.data?.hasAccess) };
+          } catch {
+            return { report, hasAccess: false };
+          }
+        })
+      );
+
+      const accessibleReports = accessChecks
+        .filter((entry) => entry.hasAccess)
+        .map((entry) => entry.report)
+        .sort((a, b) => {
+          const ad = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const bd = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return bd - ad;
+        });
+
+      setMedicalReports(accessibleReports);
+      setReportAccessGranted(accessibleReports.length > 0);
+      if (accessibleReports.length === 0) {
+        setReportsError('Reports are locked until the patient grants access on-chain.');
+      }
+
+      setSelectedRecordIds((current) =>
+        current.filter((recordId) => allReports.some((report) => report.recordId === recordId))
+      );
+    } catch (err) {
+      if (isCanceledRequest(err)) return;
+      setMedicalReports([]);
+      setAllReports([]);
+      setReportAccessGranted(false);
+      setReportsError('Failed to load patient reports.');
+      console.error(err);
+    } finally {
+      setReportsLoading(false);
+    }
+  };
+
+  const requestReadAccess = async () => {
+    if (!data?.patient?._id) {
+      setRequestMessage('Patient id is missing.');
+      return;
+    }
+
+    const doctorId = getUserIdFromToken();
+    if (!doctorId) {
+      setRequestMessage('Doctor identity is missing.');
+      return;
+    }
+
+    setRequestingAccess(true);
+    setRequestMessage(null);
+    try {
+      const token = localStorage.getItem('accessToken');
+      const recordIds =
+        requestScope === 'selected' && selectedRecordIds.length > 0 ? selectedRecordIds : ['all'];
+      await axios.post(
+        apiUrl('/records/access/request'),
+        {
+          patientId: String(data.patient._id),
+          doctorId,
+          recordIds,
+          durationHours: 24,
+          reason: 'READ_REQUEST',
+        },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        }
+      );
+      setRequestMessage('Read access request sent to the patient.');
+    } catch (err) {
+      setRequestMessage('Failed to request read access.');
+      console.error(err);
+    } finally {
+      setRequestingAccess(false);
     }
   };
 
@@ -605,6 +791,177 @@ export default function DoctorPatientMedicalHistory() {
               </motion.div>
             )}
           </AnimatePresence>
+
+          {activeMode === 'view' && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.18 }}
+              className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl overflow-hidden"
+            >
+              <div className="p-6 border-b border-white/10 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-emerald-400/20 border border-emerald-400/30">
+                    <FileText size={16} className="text-emerald-300" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">Accessible Reports</h3>
+                    <p className="text-xs text-gray-400">Reports appear here after the patient grants blockchain access.</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => {
+                      if (data?.patient?._id) {
+                        void fetchReports(String(data.patient._id));
+                      }
+                    }}
+                    className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-white transition hover:bg-white/15"
+                  >
+                    Refresh Access
+                  </button>
+                  <button
+                    onClick={() => void requestReadAccess()}
+                    disabled={requestingAccess}
+                    className="rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-4 py-2 text-sm font-medium text-cyan-200 transition hover:bg-cyan-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {requestingAccess ? 'Requesting...' : 'Request Read Access'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="px-6 pt-5">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <p className="text-sm font-medium text-white">Request scope</p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRequestScope('all');
+                        setSelectedRecordIds([]);
+                      }}
+                      className={`rounded-xl border px-4 py-2 text-sm transition ${
+                        requestScope === 'all'
+                          ? 'border-cyan-400/40 bg-cyan-400/20 text-cyan-100'
+                          : 'border-white/15 bg-white/5 text-gray-300 hover:bg-white/10'
+                      }`}
+                    >
+                      All records
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRequestScope('selected')}
+                      className={`rounded-xl border px-4 py-2 text-sm transition ${
+                        requestScope === 'selected'
+                          ? 'border-cyan-400/40 bg-cyan-400/20 text-cyan-100'
+                          : 'border-white/15 bg-white/5 text-gray-300 hover:bg-white/10'
+                      }`}
+                    >
+                      Selected records
+                    </button>
+                  </div>
+
+                  {requestScope === 'selected' ? (
+                    <div className="mt-4 space-y-3">
+                      <p className="text-xs text-gray-400">Choose one or more reports to include in the request.</p>
+                      {allReports.length > 0 ? (
+                        <div className="grid gap-3 md:grid-cols-2">
+                          {allReports.map((report) => {
+                            const checked = selectedRecordIds.includes(report.recordId);
+                            return (
+                              <label
+                                key={report.recordId}
+                                className="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-white"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(event) => {
+                                    setSelectedRecordIds((current) =>
+                                      event.target.checked
+                                        ? Array.from(new Set([...current, report.recordId]))
+                                        : current.filter((recordId) => recordId !== report.recordId)
+                                    );
+                                  }}
+                                  className="mt-1 h-4 w-4 rounded border-white/20 bg-transparent text-cyan-400 focus:ring-cyan-400"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-medium text-white">{report.recordType || 'Medical Report'}</p>
+                                  <p className="text-xs text-gray-400">ID: {report.recordId}</p>
+                                  <p className="text-xs text-gray-500">{report.description || 'No description provided.'}</p>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-400">No records were loaded yet.</p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {requestMessage && (
+                <div className="px-6 pt-4 text-sm text-cyan-200">
+                  {requestMessage}
+                </div>
+              )}
+
+              <div className="p-6 space-y-4">
+                {reportsLoading ? (
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-6 flex items-center gap-3 text-gray-400">
+                    <Loader2 size={18} className="animate-spin" />
+                    <span>Checking blockchain access and loading reports...</span>
+                  </div>
+                ) : medicalReports.length > 0 ? (
+                  medicalReports.map((report) => (
+                    <div key={report.recordId} className="rounded-xl border border-white/10 bg-white/5 p-5 hover:bg-white/10 transition-all duration-200">
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 text-xs uppercase tracking-wide text-emerald-300 mb-2">
+                            <CheckCircle size={12} />
+                             Access granted
+                          </div>
+                          <h4 className="text-white font-semibold text-lg truncate">
+                            {report.recordType || 'Medical Report'}
+                          </h4>
+                          <p className="text-gray-400 text-sm mt-1">
+                            {report.description || 'No description provided.'}
+                          </p>
+                          <div className="mt-2 text-xs text-gray-500 flex flex-wrap gap-x-3 gap-y-1">
+                            <span>ID: {report.recordId}</span>
+                            <span>{report.createdAt ? new Date(report.createdAt).toLocaleString() : 'No date'}</span>
+                            <span>{report.uploadedByRole || 'STAFF'}</span>
+                          </div>
+                        </div>
+                        {report.docCID && (
+                          <a
+                            href={`https://gateway.pinata.cloud/ipfs/${report.docCID}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-4 py-2 text-sm text-cyan-200 transition hover:bg-cyan-400/30"
+                          >
+                            Open Document
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+                    <FileText size={28} className="text-gray-600 mx-auto mb-3" />
+                    <p className="text-gray-300 text-sm">
+                      {reportsError || (reportAccessGranted ? 'No reports found for this patient.' : 'Reports are locked until the patient grants access on-chain.')}
+                    </p>
+                    <p className="text-gray-500 text-xs mt-2">
+                      Ask the patient to approve access from their dashboard, then refresh this view.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
         </motion.div>
       </main>
     </div>
