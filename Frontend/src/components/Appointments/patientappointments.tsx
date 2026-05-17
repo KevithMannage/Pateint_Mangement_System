@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Calendar, Clock, User, MapPin, Mail, Star, Filter, Search, Plus, Upload, AlertCircle, CheckCircle } from 'lucide-react';
+import { Calendar, Clock, User, MapPin, Mail, Star, Filter, Search, Plus, Upload, AlertCircle, CheckCircle, FileText, ExternalLink } from 'lucide-react';
 import DashboardNavbar from "../Patientnavbar";
 import { API_BASE_URL as API_BASE } from "../../lib/api";
 
@@ -59,6 +59,8 @@ type Appointment = {
   time?: string;
   status?: string;
   description?: string;
+  docCID?: string;
+  documentUrl?: string;
 };
 
 const DEFAULT_DOCTOR_IMAGE_URL =
@@ -811,6 +813,28 @@ const normalizeAvailability = (
                           <p className="text-cyan-100 text-sm mt-2">
                             <span className="text-cyan-300 font-medium">Description:</span> {description}
                           </p>
+                          {appointment.docCID && (
+                            <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-4 shadow-sm backdrop-blur-sm">
+                              <div className="flex items-start gap-3">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-cyan-200">
+                                  <FileText className="h-5 w-5" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-semibold text-gray-100">Uploaded document</p>
+                                  <p className="mt-1 text-sm text-gray-300">A medical file is attached to this appointment.</p>
+                                </div>
+                              </div>
+                              <a
+                                href={appointment.documentUrl || `https://gateway.pinata.cloud/ipfs/${appointment.docCID}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-4 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-4 py-2 text-sm font-medium text-gray-100 transition hover:bg-white/15"
+                              >
+                                View document
+                                <ExternalLink className="h-4 w-4" />
+                              </a>
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="text-right min-w-[180px]">
