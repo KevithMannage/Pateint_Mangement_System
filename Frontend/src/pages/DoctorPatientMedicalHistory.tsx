@@ -3,14 +3,25 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { apiUrl } from '../lib/api';
 import DashboardNavbar from '../components/DashboardNavbar';
+import { motion, AnimatePresence } from 'framer-motion';
+import BackgroundDecorations from '../components/PatientProfile/BackgroundDecorations';
 import {
-  Box,
-  Paper,
-  Typography,
-  Button,
-  CircularProgress,
-  TextField,
-} from '@mui/material';
+  Activity,
+  AlertTriangle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  Loader2,
+  PlusCircle,
+  RotateCcw,
+  Save,
+  Stethoscope,
+  User,
+  X,
+} from 'lucide-react';
 
 type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
@@ -66,21 +77,63 @@ const parseRiskLevel = (value: string): RiskLevel => {
   return 'LOW';
 };
 
-const darkTextFieldSx = {
-  input: { color: '#e0f7fa', background: '#181c24' },
-  label: { color: '#00eaff' },
-  '& .MuiOutlinedInput-root': {
-    background: '#181c24',
-    '& fieldset': { borderColor: '#00eaff' },
-    '&:hover fieldset': { borderColor: '#00eaff' },
-  },
-} as const;
+const riskConfig: Record<RiskLevel, { label: string; color: string; bg: string; border: string }> = {
+  LOW: { label: 'Low', color: 'text-emerald-300', bg: 'bg-emerald-500/20', border: 'border-emerald-500/30' },
+  MEDIUM: { label: 'Medium', color: 'text-yellow-300', bg: 'bg-yellow-500/20', border: 'border-yellow-500/30' },
+  HIGH: { label: 'High', color: 'text-orange-300', bg: 'bg-orange-500/20', border: 'border-orange-500/30' },
+  CRITICAL: { label: 'Critical', color: 'text-red-300', bg: 'bg-red-500/20', border: 'border-red-500/30' },
+};
+
+const InputField = ({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  multiline = false,
+  placeholder = '',
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  multiline?: boolean;
+  placeholder?: string;
+}) => (
+  <div className="flex flex-col gap-1.5">
+    <label className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</label>
+    {multiline ? (
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        rows={3}
+        className="w-full rounded-xl border border-white/20 bg-black/20 px-4 py-3 text-white text-sm outline-none transition placeholder:text-gray-600 focus:border-cyan-400/60 focus:bg-black/30 resize-none"
+      />
+    ) : (
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-xl border border-white/20 bg-black/20 px-4 py-3 text-white text-sm outline-none transition placeholder:text-gray-600 focus:border-cyan-400/60 focus:bg-black/30"
+      />
+    )}
+  </div>
+);
+
+const VitalCard = ({ label, value, color }: { label: string; value?: string; color: string }) => (
+  <div className="rounded-xl border border-white/10 bg-white/5 p-4 hover:bg-white/10 transition-all duration-200">
+    <p className={`text-xs font-medium uppercase tracking-wide mb-2 ${color}`}>{label}</p>
+    <p className="text-white font-semibold text-lg break-words">
+      {value && value !== 'undefined' ? value : <span className="text-gray-600">N/A</span>}
+    </p>
+  </div>
+);
 
 export default function DoctorPatientMedicalHistory() {
   const navigate = useNavigate();
   const query = useQuery();
 
-  // We support both ?id=<national_id> and ?national_id=<national_id>
   const nationalId = useMemo(() => {
     const v = query.get('national_id') || query.get('id') || '';
     return v.trim();
@@ -109,15 +162,6 @@ export default function DoctorPatientMedicalHistory() {
     chronicDiseases: '',
     allergies: '',
   });
-  const [analyticsForm, setAnalyticsForm] = useState({
-    weight: '',
-    height: '',
-    blood_sugar: '',
-    cholesterol_level: '',
-    Pressure_level: '',
-    notes: '',
-  });
-
   const resetForm = () => {
     setEditingHistoryId(null);
     setForm({
@@ -130,17 +174,6 @@ export default function DoctorPatientMedicalHistory() {
       followUpDate: '',
       chronicDiseases: '',
       allergies: '',
-    });
-  };
-
-  const resetAnalyticsForm = () => {
-    setAnalyticsForm({
-      weight: data?.parameters?.weight && data.parameters.weight !== 'undefined' ? data.parameters.weight : '',
-      height: data?.parameters?.height && data.parameters.height !== 'undefined' ? data.parameters.height : '',
-      blood_sugar: data?.parameters?.blood_sugar && data.parameters.blood_sugar !== 'undefined' ? data.parameters.blood_sugar : '',
-      cholesterol_level: data?.parameters?.cholesterol_level && data.parameters.cholesterol_level !== 'undefined' ? data.parameters.cholesterol_level : '',
-      Pressure_level: data?.parameters?.Pressure_level && data.parameters.Pressure_level !== 'undefined' ? data.parameters.Pressure_level : '',
-      notes: data?.parameters?.notes && data.parameters.notes !== 'undefined' ? data.parameters.notes : '',
     });
   };
 
@@ -163,14 +196,6 @@ export default function DoctorPatientMedicalHistory() {
         }
       );
       setData(response.data);
-      setAnalyticsForm({
-        weight: response.data.parameters?.weight && response.data.parameters.weight !== 'undefined' ? response.data.parameters.weight : '',
-        height: response.data.parameters?.height && response.data.parameters.height !== 'undefined' ? response.data.parameters.height : '',
-        blood_sugar: response.data.parameters?.blood_sugar && response.data.parameters.blood_sugar !== 'undefined' ? response.data.parameters.blood_sugar : '',
-        cholesterol_level: response.data.parameters?.cholesterol_level && response.data.parameters.cholesterol_level !== 'undefined' ? response.data.parameters.cholesterol_level : '',
-        Pressure_level: response.data.parameters?.Pressure_level && response.data.parameters.Pressure_level !== 'undefined' ? response.data.parameters.Pressure_level : '',
-        notes: response.data.parameters?.notes && response.data.parameters.notes !== 'undefined' ? response.data.parameters.notes : '',
-      });
     } catch (err) {
       if (isCanceledRequest(err)) return;
       setData(null);
@@ -208,16 +233,11 @@ export default function DoctorPatientMedicalHistory() {
   };
 
   const onSubmit = async () => {
-    if (!nationalId) {
-      setError('Patient national id is missing.');
-      return;
-    }
-
+    if (!nationalId) { setError('Patient national id is missing.'); return; }
     setSaving(true);
     setError(null);
     try {
       const token = localStorage.getItem('accessToken');
-
       const payload = {
         patientNationalId: nationalId,
         identifications: form.identifications,
@@ -227,14 +247,9 @@ export default function DoctorPatientMedicalHistory() {
         chiefComplaint: form.chiefComplaint,
         treatmentPlan: form.treatmentPlan,
         followUpDate: form.followUpDate ? new Date(form.followUpDate).toISOString() : undefined,
-        chronicDiseases: form.chronicDiseases
-          ? form.chronicDiseases.split(',').map((s) => s.trim()).filter(Boolean)
-          : undefined,
-        allergies: form.allergies
-          ? form.allergies.split(',').map((s) => s.trim()).filter(Boolean)
-          : undefined,
+        chronicDiseases: form.chronicDiseases ? form.chronicDiseases.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+        allergies: form.allergies ? form.allergies.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
       };
-
       if (editingHistoryId) {
         await axios.put(apiUrl(`/doctor/medicalhistory/${editingHistoryId}`), payload, {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -244,7 +259,6 @@ export default function DoctorPatientMedicalHistory() {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
       }
-
       await fetchPatient();
       resetForm();
     } catch (err) {
@@ -255,446 +269,344 @@ export default function DoctorPatientMedicalHistory() {
     }
   };
 
-  const onSaveAnalytics = async () => {
-    if (!nationalId) {
-      setError('Patient national id is missing.');
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-    try {
-      const token = localStorage.getItem('accessToken');
-      await axios.post(
-        apiUrl(`/doctor/patient-analytics`),
-        {
-          patientNationalId: nationalId,
-          ...analyticsForm,
-        },
-        {
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        }
-      );
-
-      await fetchPatient();
-    } catch (err) {
-      setError('Failed to save patient analytics.');
-      console.error(err);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const sortedRecords = useMemo(
+    () =>
+      (data?.records || []).slice().sort((a, b) => {
+        const ad = a.date ? new Date(a.date).getTime() : 0;
+        const bd = b.date ? new Date(b.date).getTime() : 0;
+        return bd - ad;
+      }),
+    [data]
+  );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-[#10131a] to-[#181c24] relative overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
+      <BackgroundDecorations />
       <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
-      <Box sx={{ maxWidth: 1100, mx: 'auto', py: 6, px: { xs: 2, md: 4 } }}>
-        <Paper
-          elevation={8}
-          sx={{
-            borderRadius: 6,
-            p: { xs: 3, md: 5 },
-            background: 'rgba(10,12,24,0.92)',
-            backdropFilter: 'blur(20px)',
-            boxShadow: '0 8px 32px 0 rgba(0,0,0,0.7)',
-            border: '1.5px solid #222b3a',
-          }}
+      <main className="flex-1 p-4 lg:p-8 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="max-w-7xl mx-auto space-y-8"
         >
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
-            <Box>
-              <Typography variant="h4" fontWeight={800} color="#00eaff" mb={0.5}>
-                Patient Medical Records
-              </Typography>
-              <Typography color="#80deea">NIC: {nationalId || 'N/A'}</Typography>
-            </Box>
-
-            <Button
-              variant="outlined"
-              color="inherit"
+          {/* Page Header */}
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">Patient Medical Records</h1>
+              <div className="flex items-center gap-2 text-gray-400">
+                <span>NIC:</span>
+                <span className="text-cyan-300 font-mono font-medium">{nationalId || 'N/A'}</span>
+              </div>
+            </div>
+            <button
               onClick={() => navigate('/addpatient')}
-              sx={{ fontWeight: 800, borderRadius: 2 }}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-3 text-white transition hover:bg-white/15 self-start lg:self-auto"
             >
+              <ArrowLeft size={16} />
               Back to Search
-            </Button>
-          </Box>
+            </button>
+          </div>
 
-          <Box sx={{ display: 'flex', gap: 1.5, mt: 3, flexWrap: 'wrap' }}>
-            <Button
-              variant={activeMode === 'view' ? 'contained' : 'outlined'}
-              onClick={() => setActiveMode('view')}
-              sx={{
-                fontWeight: 800,
-                borderRadius: 2,
-                borderColor: '#00eaff',
-                color: activeMode === 'view' ? '#04131a' : '#00eaff',
-                background: activeMode === 'view' ? '#00eaff' : 'transparent',
-              }}
+          {/* Mode Toggle */}
+          <div className="flex gap-2 p-1.5 rounded-2xl border border-white/20 bg-white/5 backdrop-blur-xl w-fit">
+            <button
+              onClick={() => navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}&mode=view`)}
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition-all duration-200 ${
+                activeMode === 'view'
+                  ? 'bg-white/20 text-white shadow-lg border border-white/20'
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
+              <FileText size={15} />
               View
-            </Button>
-            <Button
-              variant={activeMode === 'add-data' ? 'contained' : 'outlined'}
-              onClick={() => setActiveMode('add-data')}
-              sx={{
-                fontWeight: 800,
-                borderRadius: 2,
-                borderColor: '#00ffb7',
-                color: activeMode === 'add-data' ? '#04131a' : '#00ffb7',
-                background: activeMode === 'add-data' ? '#00ffb7' : 'transparent',
-              }}
+            </button>
+            <button
+              onClick={() => navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}&mode=add-data`)}
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition-all duration-200 ${
+                activeMode === 'add-data'
+                  ? 'bg-cyan-400/20 text-cyan-200 shadow-lg border border-cyan-400/30'
+                  : 'text-gray-400 hover:text-white'
+              }`}
             >
+              <PlusCircle size={15} />
               Add Data
-            </Button>
-          </Box>
+            </button>
+          </div>
 
-          {error && (
-            <Typography color="error" mt={2}>
-              {error}
-            </Typography>
-          )}
-
-          <Box sx={{ mt: 3, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-            <Paper
-              elevation={4}
-              sx={{
-                borderRadius: 4,
-                p: 3,
-                background: 'rgba(0, 40, 60, 0.85)',
-                border: '1.5px solid #00eaff',
-                boxShadow: '0 2px 12px #00eaff22',
-              }}
-            >
-              <Typography variant="h6" color="#00eaff" fontWeight={800} mb={2}>
-                Patient & History
-              </Typography>
-
-              {loading ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <CircularProgress size={20} />
-                  <Typography color="#b2ebf2">Loading patient data...</Typography>
-                </Box>
-              ) : (
-                <>
-                  {data?.patient && (
-                    <Box sx={{ mb: 2 }}>
-                      <Typography fontWeight={800} color="#e0f7fa">
-                        {data.patient.fullname}
-                      </Typography>
-                      <Typography variant="body2" color="#80deea">
-                        Phone: {data.patient.phone}
-                      </Typography>
-                      {data.patient.email && (
-                        <Typography variant="body2" color="#80deea">
-                          Email: {data.patient.email}
-                        </Typography>
-                      )}
-                    </Box>
-                  )}
-
-                  <Box display="flex" flexDirection="column" gap={1.5}>
-                    {(data?.records || []).length > 0 ? (
-                      data!.records
-                        .slice()
-                        .sort((a, b) => {
-                          const ad = a.date ? new Date(a.date).getTime() : 0;
-                          const bd = b.date ? new Date(b.date).getTime() : 0;
-                          return bd - ad;
-                        })
-                        .map((r) => (
-                          <Paper
-                            key={r._id}
-                            elevation={2}
-                            sx={{
-                              p: 2,
-                              borderRadius: 2,
-                              background: 'rgba(0, 40, 60, 0.95)',
-                              boxShadow: '0 2px 8px #00eaff33',
-                            }}
-                          >
-                            <Typography fontWeight={800} color="#e0f7fa">
-                              {r.identifications || r.chiefComplaint || 'Medical history'}
-                            </Typography>
-                            <Typography variant="body2" color="#80deea">
-                              Date: {r.date ? new Date(r.date).toLocaleDateString() : 'N/A'}
-                            </Typography>
-                            {r.notes && (
-                              <Typography variant="body2" color="#b2ebf2" sx={{ mt: 0.5 }}>
-                                Notes: {r.notes}
-                              </Typography>
-                            )}
-                            {activeMode === 'add-data' && (
-                              <Box sx={{ mt: 1.2, display: 'flex', gap: 1 }}>
-                                <Button
-                                  variant="contained"
-                                  color="info"
-                                  onClick={() => onEditRecord(r)}
-                                  sx={{ fontWeight: 900, borderRadius: 2 }}
-                                >
-                                  Edit
-                                </Button>
-                              </Box>
-                            )}
-                          </Paper>
-                        ))
-                    ) : (
-                      <Typography color="#b2ebf2">No medical history records found.</Typography>
-                    )}
-                  </Box>
-                </>
-              )}
-            </Paper>
-
-            {activeMode === 'view' ? (
-              <Paper
-                elevation={4}
-                sx={{
-                  borderRadius: 4,
-                  p: 3,
-                  background: 'rgba(40, 20, 70, 0.85)',
-                  border: '1.5px solid #a78bfa',
-                  boxShadow: '0 2px 12px #a78bfa33',
-                }}
+          {/* Error Banner */}
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="flex items-center gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-red-200"
               >
-                <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
-                  Patient Analytics / Vitals
-                </Typography>
+                <AlertTriangle size={16} className="flex-shrink-0" />
+                <span className="text-sm">{error}</span>
+                <button onClick={() => setError(null)} className="ml-auto">
+                  <X size={14} />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-                <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Weight</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.weight || 'N/A'}</Typography>
-                  </Paper>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Height</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.height || 'N/A'}</Typography>
-                  </Paper>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Blood Sugar</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.blood_sugar || 'N/A'}</Typography>
-                  </Paper>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Cholesterol</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.cholesterol_level || 'N/A'}</Typography>
-                  </Paper>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Pressure Level</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.Pressure_level || 'N/A'}</Typography>
-                  </Paper>
-                  <Paper elevation={1} sx={{ p: 2, borderRadius: 2, background: 'rgba(22, 18, 35, 0.85)' }}>
-                    <Typography variant="body2" color="#c4b5fd">Notes</Typography>
-                    <Typography fontWeight={700} color="#f5f3ff">{data?.parameters?.notes || 'N/A'}</Typography>
-                  </Paper>
-                </Box>
-              </Paper>
+          {/* Patient Summary Card — always visible */}
+          {loading ? (
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-8 backdrop-blur-xl flex items-center gap-3 text-gray-400">
+              <Loader2 size={18} className="animate-spin" />
+              <span>Loading patient data...</span>
+            </div>
+          ) : data?.patient ? (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.1 }}
+              className="rounded-2xl border border-white/20 bg-white/10 p-6 backdrop-blur-xl shadow-2xl"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500/40 to-blue-600/40 border border-white/20 flex items-center justify-center flex-shrink-0">
+                  <User size={24} className="text-white" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-white">{data.patient.fullname}</h2>
+                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1">
+                    <span className="text-sm text-gray-400">{data.patient.phone}</span>
+                    {data.patient.email && (
+                      <span className="text-sm text-gray-400">{data.patient.email}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-green-500/30 bg-green-500/20 px-3 py-1 text-xs font-medium text-green-300">
+                  <CheckCircle size={11} />
+                  Active
+                </div>
+              </div>
+            </motion.div>
+          ) : null}
+
+          {/* Mode-dependent content */}
+          <AnimatePresence mode="wait">
+            {activeMode === 'view' ? (
+              /* VIEW MODE — two columns: history list + vitals */
+              <motion.div
+                key="view"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+                className="grid grid-cols-1 xl:grid-cols-2 gap-8"
+              >
+                {/* Medical History List */}
+                <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl overflow-hidden">
+                  <div className="p-6 border-b border-white/10 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-white/10 border border-white/20">
+                        <ClipboardList size={16} className="text-gray-300" />
+                      </div>
+                      <h3 className="text-lg font-semibold text-white">Medical History</h3>
+                    </div>
+                    <span className="rounded-xl border border-white/20 bg-white/10 px-3 py-1 text-xs text-gray-300">
+                      {sortedRecords.length} record{sortedRecords.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    {sortedRecords.length > 0 ? (
+                      sortedRecords.map((r, index) => {
+                        const risk = r.riskLevel ? riskConfig[r.riskLevel] : null;
+                        return (
+                          <motion.div
+                            key={r._id}
+                            initial={{ opacity: 0, x: -16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ duration: 0.3, delay: 0.06 * index }}
+                            className="rounded-xl border border-white/10 bg-white/5 p-5 hover:bg-white/10 transition-all duration-200"
+                          >
+                            <div className="flex items-start justify-between gap-3 mb-3">
+                              <div className="flex-1 min-w-0">
+                                <h4 className="font-semibold text-white leading-tight truncate">
+                                  {r.identifications || r.chiefComplaint || 'Medical record'}
+                                </h4>
+                                <div className="flex items-center gap-1.5 mt-1 text-gray-500 text-xs">
+                                  <Calendar size={11} />
+                                  <span>{r.date ? new Date(r.date).toLocaleDateString() : 'N/A'}</span>
+                                </div>
+                              </div>
+                              {risk && (
+                                <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium flex-shrink-0 ${risk.color} ${risk.bg} ${risk.border}`}>
+                                  {risk.label}
+                                </span>
+                              )}
+                            </div>
+                            {r.notes && (
+                              <p className="text-gray-400 text-sm leading-relaxed line-clamp-2">{r.notes}</p>
+                            )}
+                            {r.treatmentPlan && (
+                              <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-500">
+                                <ChevronRight size={11} />
+                                <span>Treatment: {r.treatmentPlan}</span>
+                              </div>
+                            )}
+                          </motion.div>
+                        );
+                      })
+                    ) : (
+                      <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-center">
+                        <ClipboardList size={28} className="text-gray-600 mx-auto mb-3" />
+                        <p className="text-gray-400 text-sm">No medical history records found.</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Patient Vitals */}
+                <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl overflow-hidden">
+                  <div className="p-6 border-b border-white/10 flex items-center gap-3">
+                    <div className="p-2 rounded-xl bg-purple-500/20 border border-purple-500/30">
+                      <Activity size={16} className="text-purple-300" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-white">Patient Vitals</h3>
+                  </div>
+                  <div className="p-6 grid grid-cols-2 gap-4">
+                    <VitalCard label="Weight" value={data?.parameters?.weight} color="text-green-400" />
+                    <VitalCard label="Height" value={data?.parameters?.height} color="text-blue-400" />
+                    <VitalCard label="Blood Sugar" value={data?.parameters?.blood_sugar} color="text-purple-400" />
+                    <VitalCard label="Cholesterol" value={data?.parameters?.cholesterol_level} color="text-pink-400" />
+                    <VitalCard label="Pressure Level" value={data?.parameters?.Pressure_level} color="text-orange-400" />
+                    <VitalCard label="Notes" value={data?.parameters?.notes} color="text-teal-400" />
+                  </div>
+                </div>
+              </motion.div>
             ) : (
-              <>
-                <Paper
-                  elevation={4}
-                  sx={{
-                    borderRadius: 4,
-                    p: 3,
-                    background: 'rgba(0, 60, 40, 0.85)',
-                    border: '1.5px solid #00ffb7',
-                    boxShadow: '0 2px 12px #00ffb733',
-                  }}
-                >
-                  <Typography variant="h6" color="#00ffb7" fontWeight={900} mb={2}>
-                    {editingHistoryId ? 'Update Medical History' : 'Add Medical History'}
-                  </Typography>
+              /* ADD DATA MODE — full-width form only */
+              <motion.div
+                key="add-data"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                <div className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl overflow-hidden">
+                  <div className="p-6 border-b border-white/10 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 rounded-xl bg-cyan-400/20 border border-cyan-400/30">
+                        <Stethoscope size={16} className="text-cyan-300" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-white">
+                          {editingHistoryId ? 'Update Medical History' : 'Add Medical History'}
+                        </h3>
+                        {editingHistoryId && (
+                          <p className="text-xs text-cyan-400 mt-0.5">Editing existing record</p>
+                        )}
+                      </div>
+                    </div>
+                    {editingHistoryId && (
+                      <button
+                        onClick={resetForm}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs text-gray-300 hover:bg-white/15 transition"
+                      >
+                        <X size={11} />
+                        Cancel edit
+                      </button>
+                    )}
+                  </div>
 
-                  <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
-                    <TextField
-                      label="Diagnosis / Identifications"
-                      value={form.identifications}
-                      onChange={(e) => setForm((f) => ({ ...f, identifications: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
-                      label="Chief Complaint"
-                      value={form.chiefComplaint}
-                      onChange={(e) => setForm((f) => ({ ...f, chiefComplaint: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
-                      label="Prescriptions"
-                      value={form.prescriptions}
-                      onChange={(e) => setForm((f) => ({ ...f, prescriptions: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
-                      label="Treatment Plan"
-                      value={form.treatmentPlan}
-                      onChange={(e) => setForm((f) => ({ ...f, treatmentPlan: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
+                  <div className="p-6 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      <InputField
+                        label="Diagnosis / Identifications"
+                        value={form.identifications}
+                        onChange={(v) => setForm((f) => ({ ...f, identifications: v }))}
+                        placeholder="e.g. Hypertension"
+                      />
+                      <InputField
+                        label="Chief Complaint"
+                        value={form.chiefComplaint}
+                        onChange={(v) => setForm((f) => ({ ...f, chiefComplaint: v }))}
+                        placeholder="e.g. Chest pain"
+                      />
+                      <InputField
+                        label="Prescriptions"
+                        value={form.prescriptions}
+                        onChange={(v) => setForm((f) => ({ ...f, prescriptions: v }))}
+                        placeholder="e.g. Lisinopril 10mg"
+                      />
+                      <InputField
+                        label="Treatment Plan"
+                        value={form.treatmentPlan}
+                        onChange={(v) => setForm((f) => ({ ...f, treatmentPlan: v }))}
+                        placeholder="e.g. Daily medication"
+                      />
+                      <InputField
+                        label="Follow Up Date"
+                        value={form.followUpDate}
+                        onChange={(v) => setForm((f) => ({ ...f, followUpDate: v }))}
+                        type="date"
+                      />
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-xs font-medium uppercase tracking-wide text-gray-400">Risk Level</label>
+                        <select
+                          value={form.riskLevel}
+                          onChange={(e) => setForm((f) => ({ ...f, riskLevel: parseRiskLevel(e.target.value) }))}
+                          className="w-full rounded-xl border border-white/20 bg-black/20 px-4 py-3 text-white text-sm outline-none transition focus:border-cyan-400/60 focus:bg-black/30"
+                        >
+                          {(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as RiskLevel[]).map((level) => (
+                            <option key={level} value={level} className="bg-gray-900">
+                              {riskConfig[level].label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <InputField
+                        label="Chronic Diseases (comma separated)"
+                        value={form.chronicDiseases}
+                        onChange={(v) => setForm((f) => ({ ...f, chronicDiseases: v }))}
+                        placeholder="e.g. Diabetes, Asthma"
+                      />
+                      <InputField
+                        label="Allergies (comma separated)"
+                        value={form.allergies}
+                        onChange={(v) => setForm((f) => ({ ...f, allergies: v }))}
+                        placeholder="e.g. Penicillin, Pollen"
+                      />
+                    </div>
+                    <InputField
                       label="Notes"
                       value={form.notes}
-                      onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                      fullWidth
+                      onChange={(v) => setForm((f) => ({ ...f, notes: v }))}
                       multiline
-                      minRows={2}
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
+                      placeholder="Additional clinical notes..."
                     />
-                    <TextField
-                      label="Risk Level (LOW/MEDIUM/HIGH/CRITICAL)"
-                      value={form.riskLevel}
-                      onChange={(e) => setForm((f) => ({ ...f, riskLevel: parseRiskLevel(e.target.value) }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
-                      label="Follow Up Date"
-                      type="date"
-                      value={form.followUpDate}
-                      onChange={(e) => setForm((f) => ({ ...f, followUpDate: e.target.value }))}
-                      InputLabelProps={{ shrink: true }}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Chronic Diseases (comma separated)"
-                      value={form.chronicDiseases}
-                      onChange={(e) => setForm((f) => ({ ...f, chronicDiseases: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                    <TextField
-                      label="Allergies (comma separated)"
-                      value={form.allergies}
-                      onChange={(e) => setForm((f) => ({ ...f, allergies: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                      InputLabelProps={{ style: { color: '#00eaff' } }}
-                    />
-                  </Box>
 
-                  <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                    <Button
-                      variant="contained"
-                      color="success"
-                      onClick={onSubmit}
-                      disabled={saving}
-                      sx={{ fontWeight: 900, borderRadius: 2 }}
-                      startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
-                    >
-                      {saving ? 'Saving...' : editingHistoryId ? 'Update' : 'Save'}
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      onClick={resetForm}
-                      disabled={saving}
-                      sx={{ fontWeight: 900, borderRadius: 2 }}
-                    >
-                      Clear
-                    </Button>
-                  </Box>
-                </Paper>
-
-                <Paper
-                  elevation={4}
-                  sx={{
-                    borderRadius: 4,
-                    p: 3,
-                    background: 'rgba(40, 20, 70, 0.85)',
-                    border: '1.5px solid #a78bfa',
-                    boxShadow: '0 2px 12px #a78bfa33',
-                  }}
-                >
-                  <Typography variant="h6" color="#c4b5fd" fontWeight={900} mb={2}>
-                    Patient Analytics / Vitals
-                  </Typography>
-
-                  <Box display="grid" gridTemplateColumns={{ xs: '1fr', md: '1fr 1fr' }} gap={2}>
-                    <TextField
-                      label="Weight"
-                      value={analyticsForm.weight}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, weight: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Height"
-                      value={analyticsForm.height}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, height: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Blood Sugar"
-                      value={analyticsForm.blood_sugar}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, blood_sugar: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Cholesterol Level"
-                      value={analyticsForm.cholesterol_level}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, cholesterol_level: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Pressure Level"
-                      value={analyticsForm.Pressure_level}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, Pressure_level: e.target.value }))}
-                      fullWidth
-                      sx={darkTextFieldSx}
-                    />
-                    <TextField
-                      label="Analytics Notes"
-                      value={analyticsForm.notes}
-                      onChange={(e) => setAnalyticsForm((f) => ({ ...f, notes: e.target.value }))}
-                      fullWidth
-                      multiline
-                      minRows={2}
-                      sx={darkTextFieldSx}
-                    />
-                  </Box>
-
-                  <Box sx={{ display: 'flex', gap: 2, mt: 2 }}>
-                    <Button
-                      variant="contained"
-                      onClick={onSaveAnalytics}
-                      disabled={saving}
-                      sx={{ fontWeight: 900, borderRadius: 2, background: '#8b5cf6' }}
-                      startIcon={saving ? <CircularProgress size={16} color="inherit" /> : undefined}
-                    >
-                      {saving ? 'Saving...' : 'Save Analytics'}
-                    </Button>
-
-                    <Button
-                      variant="outlined"
-                      color="inherit"
-                      onClick={resetAnalyticsForm}
-                      disabled={saving}
-                      sx={{ fontWeight: 900, borderRadius: 2 }}
-                    >
-                      Reset Analytics
-                    </Button>
-                  </Box>
-                </Paper>
-              </>
+                    <div className="flex gap-3 pt-2">
+                      <button
+                        onClick={onSubmit}
+                        disabled={saving}
+                        className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-5 py-2.5 text-sm font-medium text-cyan-200 transition hover:bg-cyan-400/30 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                        {saving ? 'Saving...' : editingHistoryId ? 'Update' : 'Save'}
+                      </button>
+                      <button
+                        onClick={resetForm}
+                        disabled={saving}
+                        className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/15 disabled:opacity-50"
+                      >
+                        <RotateCcw size={15} />
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
             )}
-          </Box>
-        </Paper>
-      </Box>
+          </AnimatePresence>
+        </motion.div>
+      </main>
     </div>
   );
 }
-
-
