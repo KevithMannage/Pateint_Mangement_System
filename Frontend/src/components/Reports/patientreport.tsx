@@ -82,7 +82,9 @@ const PatientHealthRecords = () => {
           title: r.recordType || 'Medical Record',
           date: dateStr,
           type: r.recordType || 'Record',
-          doctor: `${r.uploadedByRole || 'STAFF'} (${r.uploadedById || 'N/A'})`,
+          // Do not expose raw internal IDs in the UI (e.g., Mongo IDs).
+          // Show only the uploader role or a friendly label.
+          doctor: r.uploadedByRole || 'STAFF',
           status: 'Completed',
           summary: r.description || 'No description provided.',
           docCID: r.docCID,
