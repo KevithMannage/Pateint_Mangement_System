@@ -120,7 +120,7 @@ async function enrollAdmin(orgName, mspId, cryptoBasePath, walletPath) {
 }
 
 const CRYPTO_BASE = '/home/azureuser/Patient_Management_System/fabric-samples/test-network/organizations/peerOrganizations';
-
+console.log('🔐 Enrolling admins...');
 
 await enrollAdmin(
   'org1',
