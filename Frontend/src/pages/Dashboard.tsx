@@ -1180,10 +1180,6 @@ interface RecentActivity {
 }
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
-const Dot = ({ color }: { color: string }) => (
-  <span className="inline-block w-1.5 h-1.5 rounded-full mr-2" style={{ background: color }} />
-);
-
 function StatCard({ icon: Icon, label, value, gradient, delay }: {
   icon: any; label: string; value: string; gradient: string; delay: number;
 }) {
@@ -1426,7 +1422,7 @@ function Dashboard() {
                     <span className="text-xs text-gray-400">{todaySlots} slots available today</span>
                   </div>
                   <div className="grid grid-cols-7 gap-2">
-                    {upcomingAvailability.map((entry, i) => (
+                    {upcomingAvailability.map((entry) => (
                       <div key={entry.date} className="rounded-xl p-2.5 text-center" style={{
                         background: entry.slots.length > 0 ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)',
                         border: entry.slots.length > 0 ? '1px solid rgba(99,102,241,0.2)' : '1px solid rgba(255,255,255,0.05)',

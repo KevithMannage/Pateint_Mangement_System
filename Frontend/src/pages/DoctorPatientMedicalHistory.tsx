@@ -403,21 +403,6 @@ export default function DoctorPatientMedicalHistory() {
     setActiveMode(requestedMode);
   }, [requestedMode, nationalId]);
 
-  const onEditRecord = (r: MedicalHistoryRecord) => {
-    setEditingHistoryId(r._id);
-    setForm({
-      identifications: r.identifications || '',
-      prescriptions: r.prescriptions || '',
-      notes: r.notes || '',
-      riskLevel: r.riskLevel ?? 'LOW',
-      chiefComplaint: r.chiefComplaint || '',
-      treatmentPlan: r.treatmentPlan || '',
-      followUpDate: r.followUpDate ? String(r.followUpDate).slice(0, 10) : '',
-      chronicDiseases: Array.isArray(r.chronicDiseases) ? r.chronicDiseases.join(', ') : '',
-      allergies: Array.isArray(r.allergies) ? r.allergies.join(', ') : '',
-    });
-  };
-
   const onSubmit = async () => {
     if (!nationalId) { setError('Patient national id is missing.'); return; }
     setSaving(true);
