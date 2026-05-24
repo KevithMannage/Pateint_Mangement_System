@@ -110,7 +110,7 @@ export const getAppointments = async (req, res) => {
         const validPatientIds = patientIds.filter((patientId) => mongoose.Types.ObjectId.isValid(patientId));
         const patients = validPatientIds.length > 0
             ? await Patient.find({ _id: { $in: validPatientIds } })
-                .select('fullname email phone age national_id')
+                .select('fullname email phone age national_id profileImage')
                 .lean()
             : [];
 

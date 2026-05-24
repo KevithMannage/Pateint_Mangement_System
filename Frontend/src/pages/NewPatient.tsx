@@ -9,7 +9,11 @@ const NewPatient = () => {
 
   const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900/20 to-slate-900 relative overflow-hidden dark:bg-black">
+    <div className="min-h-screen relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #050b1a 0%, #0d0d2b 40%, #050b1a 100%)' }}>
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-[520px] h-[520px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #22d3ee, transparent 70%)', filter: 'blur(60px)' }} />
+        <div className="absolute bottom-0 right-1/4 w-[460px] h-[460px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #3b82f6, transparent 70%)', filter: 'blur(60px)' }} />
+      </div>
       {/* <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} /> */}
       {/* Main Content with glassmorphism */}
        <BackgroundDecorations />

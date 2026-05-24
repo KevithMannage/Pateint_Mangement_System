@@ -272,8 +272,9 @@ class HospitalContract extends Contract {
     async grantDoctorAccess(ctx, patientId, doctorId, recordIdsJson, durationHours) {
         const grantKey  = `ACCESS-${patientId}-${doctorId}`;
         const recordIds = JSON.parse(recordIdsJson);
-        const now       = new Date();
-        const expiresAt = new Date(now.getTime() + parseInt(durationHours) * 60 * 60 * 1000).toISOString();
+        const txTimestamp = ctx.stub.getTxTimestamp();
+        const now = new Date(txTimestamp.seconds.low * 1000);
+        const expiresAt = new Date(now.getTime() + parseInt(durationHours, 10) * 60 * 60 * 1000).toISOString();
 
         const grant = {
             grantKey, patientId, doctorId, recordIds,

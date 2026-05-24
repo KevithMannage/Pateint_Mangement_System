@@ -6,8 +6,8 @@ const navItems = [
   { label: 'Medical History', to: '/medicalhistory' },
   { label: 'Appointments', to: '/appointments' },
   { label: 'Reports', to: '/reports' },
-  { label: 'analytics', to: '/analytics' },
-  { label: 'messaging', to: '/messages' },
+  { label: 'Analytics', to: '/analytics' },
+  { label: 'Messaging', to: '/messages' },
    
 ];
 
@@ -51,9 +51,7 @@ const DashboardNavbar = ({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenu
             className={({ isActive }) =>
               `px-4 py-2 rounded-lg font-medium transition-all ${
                 isActive
-                  ? item.label === 'Patients'
-                    ? 'text-blue-400 bg-blue-500/20 border border-blue-500/30 shadow-lg shadow-blue-500/10'
-                    : 'text-white bg-black/30 border border-white/20 shadow-lg'
+                  ? 'text-white bg-black/30 border border-white/20 shadow-lg'
                   : 'text-gray-300 hover:text-white hover:bg-black/20'
               }`
             }
@@ -73,9 +71,7 @@ const DashboardNavbar = ({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenu
             className={({ isActive }) =>
               `w-full text-left px-4 py-2 rounded-lg font-medium transition-all ${
                 isActive
-                  ? item.label === 'Patients'
-                    ? 'text-blue-400 bg-blue-500/20 border border-blue-500/30 shadow-lg shadow-blue-500/10'
-                    : 'text-white bg-black/30 border border-white/20 shadow-lg'
+                  ? 'text-white bg-black/30 border border-white/20 shadow-lg'
                   : 'text-gray-200 hover:bg-black/20'
               }`
             }

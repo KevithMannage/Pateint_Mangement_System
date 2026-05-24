@@ -387,16 +387,22 @@ const Messaging = () => {
 
   return (
 
-<div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative">
+<div className="min-h-screen relative" style={{ background: 'linear-gradient(135deg, #050b1a 0%, #0d0d2b 40%, #050b1a 100%)' }}>
+     <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-[520px] h-[520px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #22d3ee, transparent 70%)', filter: 'blur(60px)' }} />
+        <div className="absolute bottom-0 right-1/4 w-[460px] h-[460px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #3b82f6, transparent 70%)', filter: 'blur(60px)' }} />
+      </div>
      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
-      <div className="mx-auto flex w-full max-w-5xl px-4 py-6 md:px-6">
+      <div className="mx-auto flex w-full max-w-5xl px-4 py-6 md:px-6 relative">
       <div className="flex h-[calc(100vh-120px)] min-h-[520px] w-full flex-col">
-        <div className="p-2 sm:p-0 text-white flex-shrink-0">
-          <CardTitle className="text-2xl font-bold flex items-center gap-3">
+        <div className="rounded-2xl border border-cyan-400/20 bg-slate-950/60 backdrop-blur-xl px-6 py-5 shadow-xl mb-4 text-white flex-shrink-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Patient Portal</p>
+          <CardTitle className="mt-2 text-3xl font-bold flex items-center gap-3">
             <Bot className="h-7 w-7 text-cyan-300" />
-            Health Assistant Chat
+            Messaging
           </CardTitle>
+          <p className="mt-1 text-sm text-slate-300">Chat with your assistant to manage appointments and summarize your health records.</p>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col pt-4">
