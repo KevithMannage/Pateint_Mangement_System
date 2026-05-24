@@ -7,13 +7,29 @@
 // const __filename = fileURLToPath(import.meta.url);
 // const __dirname = path.dirname(__filename);
 
+// function getIdentityPath(walletPath, label) {
+//   return path.join(walletPath, `${label}.id`);
+// }
+
+// function removeCorruptIdentity(walletPath, label) {
+//   const identityPath = getIdentityPath(walletPath, label);
+//   if (fs.existsSync(identityPath)) {
+//     fs.unlinkSync(identityPath);
+//   }
+// }
+
 // async function enrollAdmin(orgName, mspId, cryptoBasePath, walletPath) {
 //   const wallet = await Wallets.newFileSystemWallet(walletPath);
 
-//   const existing = await wallet.get('Admin');
-//   if (existing) {
-//     console.log(`✅ Admin already enrolled for ${orgName}`);
-//     return;
+//   try {
+//     const existing = await wallet.get('Admin');
+//     if (existing) {
+//       console.log(`✅ Admin already enrolled for ${orgName}`);
+//       return;
+//     }
+//   } catch (error) {
+//     removeCorruptIdentity(walletPath, 'Admin');
+//     console.warn(`⚠️ Rebuilding corrupted Admin wallet entry for ${orgName}`);
 //   }
 
 //   const certPath = path.join(
@@ -103,7 +119,7 @@ async function enrollAdmin(orgName, mspId, cryptoBasePath, walletPath) {
   console.log(`✅ Admin enrolled for ${orgName}`);
 }
 
-const CRYPTO_BASE = '/home/azureuser/fabric-samples/test-network/organizations/peerOrganizations';
+const CRYPTO_BASE = '/home/azureuser/Patient_Management_System/fabric-samples/test-network/organizations/peerOrganizations';
 
 
 await enrollAdmin(
