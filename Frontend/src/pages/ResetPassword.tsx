@@ -40,7 +40,7 @@ const ResetPassword = () => {
       });
       const data = await response.json();
       if (response.ok) {
-        setSuccess("✅ Password has been reset successfully. Redirecting to login...");
+        setSuccess(" Password has been reset successfully. Redirecting to login...");
         setTimeout(() => navigate("/"), 2000);
       } else {
         setErrors({ general: data.message || "❌ Failed to reset password" });

@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import DashboardNavbar from '../components/DashboardNavbar';
-import { TextField, Paper, Typography, Box, Button } from '@mui/material';
 import axios from 'axios';
 import { apiUrl } from '../lib/api';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Search, User, Phone, CreditCard, Eye, PlusCircle, Users } from 'lucide-react';
+import BackgroundDecorations from '../components/PatientProfile/BackgroundDecorations';
 
-// Define a simplified Patient type
 type RawPatient = {
   _id: string;
   fullname: string;
@@ -13,13 +14,13 @@ type RawPatient = {
   national_id?: string;
 };
 
-
 const useQuery = () => {
   return new URLSearchParams(useLocation().search);
 };
 
 function AddPatient() {
   const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [availablePatients, setAvailablePatients] = useState<RawPatient[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,6 @@ function AddPatient() {
         setAvailablePatients(patients);
         setError(null);
       } catch (err: unknown) {
-        // Ignore cancellations when user keeps typing
         if (isCanceledRequest(err)) return;
         setError('Failed to fetch patients. Please try again.');
         console.error(err);
@@ -75,146 +75,161 @@ function AddPatient() {
       return;
     }
     if (mode === 'view') {
-      navigate(`/doctor/patient-profile?national_id=${encodeURIComponent(nationalId)}`);
+      navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}&mode=view`);
       return;
     }
     navigate(`/doctor/patient?national_id=${encodeURIComponent(nationalId)}&mode=${mode}`);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-[#10131a] to-[#181c24] relative overflow-hidden">
-      <DashboardNavbar menuOpen={false} setMenuOpen={() => {}} />
-      <Box sx={{ maxWidth: 900, mx: 'auto', py: 8, px: { xs: 2, md: 4 } }}>
-        <Paper
-          elevation={8}
-          sx={{
-            borderRadius: 6,
-            p: { xs: 3, md: 6 },
-            background: 'rgba(10,12,24,0.92)',
-            backdropFilter: 'blur(20px)',
-            boxShadow: '0 8px 32px 0 rgba(0,0,0,0.7)',
-            border: '1.5px solid #222b3a',
-          }}
+    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800 relative overflow-hidden">
+      <BackgroundDecorations />
+      <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+
+      <main className="flex-1 p-4 lg:p-8 relative z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="max-w-4xl mx-auto space-y-8"
         >
-          <Typography
-            variant="h4"
-            fontWeight={700}
-            color="#00eaff"
-            mb={4}
-            sx={{ textShadow: '0 2px 8px #00eaff44' }}
+          {/* Page Header */}
+          <div className="mb-8">
+            <h1 className="text-3xl lg:text-4xl font-bold text-white mb-2">Search Patients</h1>
+            <p className="text-gray-400 text-lg">Find and manage patient records by NIC or name</p>
+          </div>
+
+          {/* Search Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="rounded-2xl border border-white/20 bg-white/10 p-6 lg:p-8 backdrop-blur-xl shadow-2xl"
           >
-            Search Patients
-          </Typography>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 rounded-xl bg-cyan-400/20 border border-cyan-400/30">
+                <Search size={20} className="text-cyan-300" />
+              </div>
+              <h2 className="text-xl font-semibold text-white">Patient Lookup</h2>
+            </div>
 
-          {error && (
-            <Typography color="error" mb={2}>
-              {error}
-            </Typography>
-          )}
+            <div className="relative">
+              <Search
+                size={18}
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search patient by NIC or name..."
+                className="w-full rounded-xl border border-white/20 bg-black/20 pl-12 pr-4 py-3.5 text-white outline-none transition placeholder:text-gray-500 focus:border-cyan-400/60 focus:bg-black/30"
+              />
+            </div>
 
-          <TextField
-            fullWidth
-            variant="outlined"
-            label="Search patient by NIC or name"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            sx={{
-              mb: 4,
-              input: { color: '#e0f7fa', background: '#181c24' },
-              label: { color: '#00eaff' },
-              '& .MuiOutlinedInput-root': {
-                background: '#181c24',
-                '& fieldset': { borderColor: '#00eaff' },
-                '&:hover fieldset': { borderColor: '#00eaff' },
-              },
-            }}
-            InputLabelProps={{ style: { color: '#00eaff' } }}
-          />
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-red-200 text-sm"
+              >
+                {error}
+              </motion.div>
+            )}
+          </motion.div>
 
-          {/* Display Matching Patients */}
-          <Paper
-            elevation={4}
-            sx={{
-              borderRadius: 4,
-              p: 3,
-              background: 'rgba(0, 40, 60, 0.85)',
-              border: '1.5px solid #00eaff',
-              mb: 2,
-              boxShadow: '0 2px 12px #00eaff22',
-            }}
+          {/* Results Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="rounded-2xl border border-white/20 bg-white/10 backdrop-blur-xl shadow-2xl overflow-hidden"
           >
-            <Typography
-              variant="h6"
-              color="#00eaff"
-              fontWeight={600}
-              mb={2}
-            >
-              Matching Patients
-            </Typography>
-            <Box display="flex" flexDirection="column" gap={2}>
+            {/* Results Header */}
+            <div className="p-6 lg:p-8 border-b border-white/10">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-white/10 border border-white/20">
+                    <Users size={18} className="text-gray-300" />
+                  </div>
+                  <h2 className="text-xl font-semibold text-white">Matching Patients</h2>
+                </div>
+                <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-gray-300">
+                  {availablePatients.length} result{availablePatients.length === 1 ? '' : 's'}
+                </div>
+              </div>
+            </div>
+
+            {/* Results List */}
+            <div className="p-6 lg:p-8 space-y-4">
               {availablePatients.length > 0 ? (
-                availablePatients.map((p) => (
-                  <Paper
+                availablePatients.map((p, index) => (
+                  <motion.div
                     key={p._id}
-                    elevation={2}
-                    sx={{
-                      p: 2,
-                      borderRadius: 2,
-                      background: 'rgba(0, 40, 60, 0.95)',
-                      boxShadow: '0 2px 8px #00eaff33',
-                    }}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3, delay: 0.08 * index }}
+                    className="bg-white/5 rounded-xl p-5 border border-white/10 hover:bg-white/10 transition-all duration-200"
                   >
-                    <Typography fontWeight={600} color="#e0f7fa">
-                      {p.fullname}
-                    </Typography>
-                    <Typography variant="body2" color="#80deea">
-                      Phone: {p.phone}
-                    </Typography>
-                    <Typography variant="body2" color="#80deea">
-                      NIC: {p.national_id || 'N/A'}
-                    </Typography>
-                    <Box sx={{ display: 'flex', gap: 1.5, mt: 2, flexWrap: 'wrap' }}>
-                      <Button
-                        variant="outlined"
-                        onClick={() => openPatient(p, 'view')}
-                        sx={{
-                          borderColor: '#00eaff',
-                          color: '#00eaff',
-                          fontWeight: 700,
-                          borderRadius: 2,
-                        }}
-                      >
-                        View
-                      </Button>
-                      <Button
-                        variant="contained"
-                        onClick={() => openPatient(p, 'add-data')}
-                        sx={{
-                          background: '#00eaff',
-                          color: '#04131a',
-                          fontWeight: 700,
-                          borderRadius: 2,
-                          '&:hover': { background: '#4df3ff' },
-                        }}
-                      >
-                        Add Data
-                      </Button>
-                    </Box>
-                  </Paper>
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                      {/* Patient Info */}
+                      <div className="flex items-start gap-4">
+                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-cyan-500/40 to-blue-600/40 border border-white/20 flex items-center justify-center flex-shrink-0">
+                          <User size={20} className="text-white" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <p className="text-white font-semibold text-lg leading-tight">{p.fullname}</p>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1">
+                            <div className="flex items-center gap-1.5 text-gray-400 text-sm">
+                              <Phone size={13} className="text-gray-500" />
+                              <span>{p.phone || 'N/A'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-gray-400 text-sm">
+                              <CreditCard size={13} className="text-gray-500" />
+                              <span>NIC: {p.national_id || 'N/A'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex gap-2 flex-shrink-0">
+                        <button
+                          onClick={() => openPatient(p, 'view')}
+                          className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/15"
+                        >
+                          <Eye size={15} />
+                          View
+                        </button>
+                        <button
+                          onClick={() => openPatient(p, 'add-data')}
+                          className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-400/20 px-4 py-2.5 text-sm font-medium text-cyan-200 transition hover:bg-cyan-400/30"
+                        >
+                          <PlusCircle size={15} />
+                          Add Data
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
                 ))
               ) : (
-                <Typography color="#b2ebf2">
-                  No matching patients found.
-                </Typography>
+                <div className="rounded-xl border border-white/10 bg-white/5 p-8 text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-4">
+                    <Users size={24} className="text-gray-600" />
+                  </div>
+                  <p className="text-gray-400 text-sm">
+                    {search.trim()
+                      ? 'No matching patients found. Try a different NIC or name.'
+                      : 'Start typing to search for patients.'}
+                  </p>
+                </div>
               )}
-            </Box>
-          </Paper>
-        </Paper>
-      </Box>
+            </div>
+          </motion.div>
+        </motion.div>
+      </main>
     </div>
   );
 }
 
 export default AddPatient;
-
-

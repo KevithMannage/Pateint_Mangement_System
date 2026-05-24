@@ -82,7 +82,7 @@ const SignupForm = ({
       });
 
       console.log("Signup success:", response.data);
-      setErrors({ general: "✅ Account created successfully! Redirecting to login..." });
+      setErrors({ general: "Account created successfully! Redirecting to login..." });
 
       // Show push notification for signup success
       if (window.Notification && Notification.permission === "granted") {

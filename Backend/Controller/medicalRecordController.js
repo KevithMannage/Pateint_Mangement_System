@@ -1,6 +1,7 @@
 import fs from 'fs';
 import { v4 as uuid } from 'uuid';
 import MedicalRecord from '../Models/MedicalRecord.js';
+import AccessRequest from '../Models/AccessRequest.js';
 import { uploadToIPFS, ipfsGatewayUrl } from '../services/ipfsService.js';
 import { submitTx, evaluateTx, getOrgConfig } from '../services/fabricService.js';
 
@@ -251,6 +252,106 @@ export const checkDoctorAccess = async (req, res) => {
     return res.json(result);
   } catch (err) {
     console.error('[checkDoctorAccess]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const requestDoctorAccess = async (req, res) => {
+  try {
+    const { patientId, doctorId, recordIds, durationHours, reason } = req.body;
+    if (!patientId || !doctorId || !durationHours) {
+      return res.status(400).json({ error: 'patientId, doctorId and durationHours are required' });
+    }
+
+    const ids = Array.isArray(recordIds) ? recordIds : recordIds ? [recordIds] : ['all'];
+    const request = await AccessRequest.create({
+      requestId: `REQ-${uuid()}`,
+      patientId: String(patientId),
+      doctorId: String(doctorId),
+      recordIds: ids,
+      durationHours: Number(durationHours),
+      reason: reason || 'READ_REQUEST',
+      requestedByMSP: req.headers['x-msp-id'] || 'Org1MSP',
+      status: 'PENDING',
+    });
+
+    return res.status(201).json(request);
+  } catch (err) {
+    console.error('[requestDoctorAccess]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const getPatientAccessRequests = async (req, res) => {
+  try {
+    const { patientId, status = 'PENDING' } = req.query;
+    if (!patientId) {
+      return res.status(400).json({ error: 'patientId is required' });
+    }
+
+    const requests = await AccessRequest.find({
+      patientId: String(patientId),
+      status: String(status).toUpperCase(),
+    }).sort({ createdAt: -1 });
+
+    return res.json(requests);
+  } catch (err) {
+    console.error('[getPatientAccessRequests]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const approveAccessRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const requestedDurationHours = Number(req.body?.durationHours);
+    const request = await AccessRequest.findOne({ requestId });
+    if (!request) return res.status(404).json({ error: 'Access request not found' });
+    if (request.status !== 'PENDING') return res.status(400).json({ error: 'Access request is not pending' });
+
+    const durationHours = Number.isFinite(requestedDurationHours) && requestedDurationHours > 0 ? requestedDurationHours : request.durationHours;
+
+    const { orgConfig } = resolveOrg(req);
+    const grant = await submitTx(
+      orgConfig,
+      'grantDoctorAccess',
+      request.patientId,
+      request.doctorId,
+      JSON.stringify(request.recordIds || ['all']),
+      String(durationHours)
+    );
+
+    request.durationHours = durationHours;
+
+    request.status = 'APPROVED';
+    request.reviewedBy = req.headers['x-msp-id'] || 'Org1MSP';
+    request.reviewedAt = new Date();
+    request.reviewNote = 'Approved on patient dashboard';
+    await request.save();
+
+    return res.json({ request, grant });
+  } catch (err) {
+    console.error('[approveAccessRequest]', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+export const rejectAccessRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const request = await AccessRequest.findOne({ requestId });
+    if (!request) return res.status(404).json({ error: 'Access request not found' });
+    if (request.status !== 'PENDING') return res.status(400).json({ error: 'Access request is not pending' });
+
+    request.status = 'REJECTED';
+    request.reviewedBy = req.headers['x-msp-id'] || 'Org1MSP';
+    request.reviewedAt = new Date();
+    request.reviewNote = 'Rejected on patient dashboard';
+    await request.save();
+
+    return res.json(request);
+  } catch (err) {
+    console.error('[rejectAccessRequest]', err.message);
     return res.status(500).json({ error: err.message });
   }
 };

@@ -49,6 +49,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ navigateToDashboard, handleForget
       localStorage.setItem("accessToken", response.data.accessToken);
       localStorage.setItem("refreshToken", response.data.refreshToken);
       localStorage.setItem("userId", response.data.user._id);
+      // Mark success with a check emoji so the UI shows green success styling
       setErrors({ general: "✅ Login successful! Redirecting..." });
 
       // Redirect to dashboard after a short delay

@@ -61,6 +61,18 @@ type UploadedMedicalRecord = {
   createdAt?: string;
 };
 
+type AccessRequestRecord = {
+  requestId: string;
+  patientId: string;
+  doctorId: string;
+  recordIds?: string[];
+  durationHours: number;
+  reason?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  createdAt?: string;
+  reviewedAt?: string;
+};
+
 type EmergencyViewResponse = {
   patientId?: string;
   doctorId?: string;
@@ -114,6 +126,11 @@ const getProfileImageUrl = (profileImage?: string) => {
 const getDocumentUrl = (cid?: string) => {
   if (!cid || cid === 'undefined') return '';
   return `https://gateway.pinata.cloud/ipfs/${cid}`;
+};
+
+const getAccessRequestLabel = (request: AccessRequestRecord) => {
+  if (!request.recordIds || request.recordIds.includes('all')) return 'All records';
+  return `${request.recordIds.length} selected record${request.recordIds.length === 1 ? '' : 's'}`;
 };
 
 const getUserIdFromToken = () => {
@@ -203,6 +220,10 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
   const [parameterHistory, setParameterHistory] = useState<PatientParameters[]>([]);
   const [records, setRecords] = useState<MedicalHistoryRecord[]>([]);
   const [medicalRecords, setMedicalRecords] = useState<UploadedMedicalRecord[]>([]);
+  const [accessRequests, setAccessRequests] = useState<AccessRequestRecord[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestActionId, setRequestActionId] = useState<string | null>(null);
+  const [requestsError, setRequestsError] = useState<string | null>(null);
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(true);
 
   const navigate = useNavigate();
@@ -307,8 +328,34 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
             );
             setMedicalRecords(Array.isArray(medicalRecordResponse.data) ? medicalRecordResponse.data : []);
           }
+
+          if (!isDoctorView) {
+            try {
+              setRequestsLoading(true);
+              setRequestsError(null);
+              const accessRequestResponse = await axios.get<AccessRequestRecord[]>(
+                apiUrl(`/records/access/request?patientId=${encodeURIComponent(loadedPatient._id)}&status=PENDING`),
+                {
+                  signal: controller.signal,
+                  headers,
+                }
+              );
+              setAccessRequests(Array.isArray(accessRequestResponse.data) ? accessRequestResponse.data : []);
+            } catch (requestErr) {
+              if (!isCanceledRequest(requestErr)) {
+                setAccessRequests([]);
+                setRequestsError('Failed to load access requests.');
+                console.error(requestErr);
+              }
+            } finally {
+              setRequestsLoading(false);
+            }
+          } else {
+            setAccessRequests([]);
+          }
         } else {
           setMedicalRecords([]);
+          setAccessRequests([]);
         }
       } catch (err) {
         if (isCanceledRequest(err)) return;
@@ -318,6 +365,7 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
         setParameterHistory([]);
         setRecords([]);
         setMedicalRecords([]);
+        setAccessRequests([]);
       } finally {
         setLoading(false);
       }
@@ -326,6 +374,64 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
     void fetchProfile();
     return () => controller.abort();
   }, [isDoctorRoute, isDoctorView, nationalId]);
+
+  const refreshAccessRequests = async () => {
+    if (!patient?._id || isDoctorView) return;
+    try {
+      setRequestsLoading(true);
+      setRequestsError(null);
+      const token = localStorage.getItem('accessToken');
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+      const response = await axios.get<AccessRequestRecord[]>(
+        apiUrl(`/records/access/request?patientId=${encodeURIComponent(patient._id)}&status=PENDING`),
+        { headers }
+      );
+      setAccessRequests(Array.isArray(response.data) ? response.data : []);
+    } catch (err) {
+      setRequestsError('Failed to refresh access requests.');
+      console.error(err);
+    } finally {
+      setRequestsLoading(false);
+    }
+  };
+
+  const approveAccessRequest = async (requestId: string) => {
+    try {
+      setRequestActionId(requestId);
+      setRequestsError(null);
+      const token = localStorage.getItem('accessToken');
+      await axios.post(
+        apiUrl(`/records/access/request/${encodeURIComponent(requestId)}/approve`),
+        {},
+        { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+      );
+      await refreshAccessRequests();
+    } catch (err) {
+      setRequestsError('Failed to approve access request.');
+      console.error(err);
+    } finally {
+      setRequestActionId(null);
+    }
+  };
+
+  const rejectAccessRequest = async (requestId: string) => {
+    try {
+      setRequestActionId(requestId);
+      setRequestsError(null);
+      const token = localStorage.getItem('accessToken');
+      await axios.post(
+        apiUrl(`/records/access/request/${encodeURIComponent(requestId)}/reject`),
+        {},
+        { headers: token ? { Authorization: `Bearer ${token}` } : undefined }
+      );
+      await refreshAccessRequests();
+    } catch (err) {
+      setRequestsError('Failed to reject access request.');
+      console.error(err);
+    } finally {
+      setRequestActionId(null);
+    }
+  };
 
   const profileImageUrl = getProfileImageUrl(patient?.profileImage);
 
@@ -728,6 +834,76 @@ const PatientProfile: React.FC<PatientProfileProps> = ({ patientId }) => {
                   )}
                 </div>
               </motion.div>
+
+              {!isDoctorView && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.45 }}
+                  className="bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
+                >
+                  <div className="p-6 lg:p-8 border-b border-white/10 flex items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-2xl lg:text-3xl font-bold text-white mb-2">Access Requests</h2>
+                      <p className="text-gray-400">Doctors asking to read your reports appear here.</p>
+                    </div>
+                    <div className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm text-gray-300">
+                      {accessRequests.length} pending
+                    </div>
+                  </div>
+
+                  <div className="p-6 lg:p-8 space-y-4">
+                    {requestsLoading ? (
+                      <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
+                        Loading access requests...
+                      </div>
+                    ) : requestsError ? (
+                      <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-6 text-red-200">
+                        {requestsError}
+                      </div>
+                    ) : accessRequests.length > 0 ? (
+                      accessRequests.map((request) => (
+                        <div key={request.requestId} className="bg-white/5 rounded-xl p-6 border border-white/10 hover:bg-white/10 transition">
+                          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-3 mb-2">
+                                <h3 className="text-xl font-bold text-white">Read request</h3>
+                                <span className="inline-flex items-center rounded-full border border-yellow-400/30 bg-yellow-500/20 px-3 py-1 text-xs font-medium text-yellow-200">
+                                  {request.status}
+                                </span>
+                              </div>
+                              <p className="text-gray-300 text-sm">Doctor ID: {request.doctorId}</p>
+                              <p className="text-gray-300 text-sm mt-1">Scope: {getAccessRequestLabel(request)}</p>
+                              <p className="text-gray-300 text-sm mt-1">Duration: {request.durationHours} hours</p>
+                              <p className="text-gray-400 text-xs mt-2">Requested: {request.createdAt ? new Date(request.createdAt).toLocaleString() : 'N/A'}</p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                onClick={() => void approveAccessRequest(request.requestId)}
+                                disabled={requestActionId === request.requestId}
+                                className="rounded-xl border border-emerald-400/30 bg-emerald-400/20 px-4 py-2 text-sm font-medium text-emerald-200 transition hover:bg-emerald-400/30 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {requestActionId === request.requestId ? 'Approving...' : 'Grant Access'}
+                              </button>
+                              <button
+                                onClick={() => void rejectAccessRequest(request.requestId)}
+                                disabled={requestActionId === request.requestId}
+                                className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-gray-300">
+                        No pending access requests.
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              )}
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}

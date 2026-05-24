@@ -26,6 +26,17 @@ interface MedicalRecord {
   status?: "completed" | "pending" | "upcoming";
 }
 
+interface ApiMedicalRecord {
+  _id: string;
+  date: string;
+  prescriptions?: string;
+  chiefComplaint?: string;
+  identifications?: string;
+  notes?: string;
+  treatmentPlan?: string;
+  followUpDate?: string;
+}
+
 const MedicalHistory = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
@@ -61,7 +72,7 @@ const MedicalHistory = () => {
         const mappedRecords: MedicalRecord[] = Array.isArray(
           response.data.records
         )
-          ? response.data.records.map((record: any) => ({
+            ? response.data.records.map((record: ApiMedicalRecord) => ({
               id: record._id,
               date: record.date,
 
@@ -179,16 +190,26 @@ const MedicalHistory = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-gray-900 to-gray-800">
+    <div className="min-h-screen relative" style={{ background: 'linear-gradient(135deg, #050b1a 0%, #0d0d2b 40%, #050b1a 100%)' }}>
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-1/4 w-[520px] h-[520px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #22d3ee, transparent 70%)', filter: 'blur(60px)' }} />
+        <div className="absolute bottom-0 right-1/4 w-[460px] h-[460px] rounded-full opacity-[0.04]" style={{ background: 'radial-gradient(circle, #3b82f6, transparent 70%)', filter: 'blur(60px)' }} />
+      </div>
       <DashboardNavbar menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
 
-      <div className="flex items-start justify-center p-6 sm:p-8">
+      <div className="flex items-start justify-center p-6 sm:p-8 relative">
         <div className="w-full max-w-5xl space-y-6">
-          <Card className="rounded-2xl shadow-xl border bg-gray-800/90 border-gray-700">
-            <CardHeader className="p-6 bg-gradient-to-r from-gray-800 to-gray-700">
+          <div className="rounded-2xl border border-cyan-400/20 bg-slate-950/60 backdrop-blur-xl px-6 py-5 shadow-xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">Patient Portal</p>
+            <h1 className="mt-2 text-3xl font-bold text-white">Medical History</h1>
+            <p className="mt-1 text-sm text-slate-300">Review your visit notes, prescriptions, and care timeline in one place.</p>
+          </div>
+
+          <Card className="rounded-2xl shadow-xl border border-cyan-400/20 bg-slate-950/70 backdrop-blur-xl">
+            <CardHeader className="p-6 bg-gradient-to-r from-slate-900/90 to-slate-800/90 border-b border-cyan-400/20">
               <CardTitle className="text-2xl font-bold flex items-center gap-3 text-white">
                 <FileText className="h-7 w-7" />
-                Medical History
+                Records Timeline
               </CardTitle>
             </CardHeader>
 
